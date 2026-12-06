@@ -49,15 +49,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 #enter[disabled]{opacity:.4;cursor:wait}
 
 /* 작품 설명 판 */
-#panel{position:fixed;z-index:6;left:max(2vw,12px);bottom:max(2vh,12px);width:min(320px,calc(100vw - 24px));transform:translateY(calc(100% + 40px));transition:transform .6s cubic-bezier(.2,.8,.2,1);background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:14px 16px 12px}
-#panel.on{transform:none}
-#panel .no{font-size:12px;color:var(--acc)}
-#panel h2{font:700 18px/1.25 "Gowun Batang",serif;margin:2px 0 2px;padding-right:36px;text-wrap:balance}
-#panel .meta{color:var(--dim);font-size:12px;margin:0 0 8px}
-#panel .desc{margin:0 0 10px;font-size:13px;line-height:1.55}
-.nav{display:flex;gap:8px;flex-wrap:wrap}
-.nav .btn{flex:1;justify-content:center;padding:0 12px}
-#close{position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;background:none;font-size:20px;line-height:1;color:var(--dim)}
+/* 작품 정보: 그림 아래 얇은 띠. 설명 글은 '설명'을 눌러야 펼쳐짐 */
+#panel{position:fixed;z-index:6;left:50%;bottom:10px;max-width:calc(100vw - 20px);transform:translate(-50%,calc(100% + 30px));transition:transform .5s cubic-bezier(.2,.8,.2,1);background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:22px;padding:4px 4px 4px 14px}
+#panel.on{transform:translate(-50%,0)}
+#panel .row{display:flex;align-items:center;gap:8px;min-height:36px}
+#panel .no{font-size:11px;color:var(--acc);font-weight:700}
+#panel .ttl{font:700 14px/1.2 "Gowun Batang",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+#panel .meta{color:var(--dim);font-size:11px;white-space:nowrap}
+#panel .ic{flex:none;min-width:36px;height:36px;border-radius:18px;border:0;background:transparent;font-size:14px;color:var(--ink);padding:0 8px}
+#panel .ic:hover{background:var(--line)}
+#more[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+#panel .desc{margin:2px 10px 8px 0;font-size:12.5px;line-height:1.55;max-width:420px}
 
 /* 안내 */
 #hint{position:fixed;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);font-size:12px;color:var(--dim);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap;transition:opacity .6s}
@@ -83,7 +85,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 @media(max-width:600px){
   .top .logo small{display:none}
-  #panel{left:8px;right:8px;width:auto;bottom:8px;max-height:34vh;overflow-y:auto}
+  #panel .meta{display:none}
+  #panel .ttl{max-width:34vw}
+  #panel .desc{max-height:28vh;overflow-y:auto}
   #hint{bottom:10px;font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){#intro,#panel{transition:none}}
@@ -100,15 +104,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 </header>
 
 <aside id="panel" aria-live="polite" aria-hidden="true">
-  <button id="close" aria-label="작품 설명 닫기">×</button>
-  <div class="no" id="pNo"></div>
-  <h2 id="pTitle"></h2>
-  <p class="meta" id="pMeta"></p>
-  <p class="desc" id="pDesc"></p>
-  <div class="nav">
-    <button class="btn" id="prev">← 이전</button>
-    <button class="btn" id="next">다음 →</button>
+  <div class="row">
+    <span class="no" id="pNo"></span>
+    <span class="ttl" id="pTitle"></span>
+    <span class="meta" id="pMeta"></span>
+    <button class="ic" id="more" aria-expanded="false" aria-controls="pDesc">설명</button>
+    <button class="ic" id="prev" aria-label="이전 작품">←</button>
+    <button class="ic" id="next" aria-label="다음 작품">→</button>
+    <button class="ic" id="close" aria-label="작품 보기 닫기">×</button>
   </div>
+  <p class="desc" id="pDesc" hidden></p>
 </aside>
 
 <div id="hint" class="off">끌어서 둘러보기 · 작품을 누르면 가까이 갑니다</div>
