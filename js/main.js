@@ -1,0 +1,405 @@
+import * as THREE from 'three';
+import { ARTWORKS, renderArtwork } from './artworks.js';
+
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N = ARTWORKS.length;
+const WALL_R = 9;          // 작품이 걸리는 둥근 벽 반지름
+const DOME_R = 18;         // 돔 반지름
+const EYE = 1.6;           // 눈높이
+const ART_Y = 1.85;        // 작품 중심 높이
+
+// ---------- 작품 그림 준비 (목록과 3D가 같이 씀) ----------
+const canvases = [];
+async function prepareArt() {
+  for (let i = 0; i < N; i++) {
+    $('status').textContent = `작품을 거는 중 (${i + 1}/${N}) · ${ARTWORKS[i].title}`;
+    $('barI').style.width = `${((i + 1) / N) * 90}%`;
+    try { canvases[i] = await renderArtwork(ARTWORKS[i], i); }
+    catch { const c = document.createElement('canvas'); c.width = c.height = 8; canvases[i] = c; }
+    await new Promise((r) => setTimeout(r, 0)); // 화면이 멈추지 않게 한 점씩
+  }
+}
+
+function buildCatalogue() {
+  $('grid').innerHTML = ARTWORKS.map((a, i) =>
+    `<button class="card" data-i="${i}"><div class="im"></div><b></b><span></span><p></p></button>`).join('');
+  [...$('grid').children].forEach((el, i) => {
+    const a = ARTWORKS[i];
+    const thumb = document.createElement('canvas');
+    const src = canvases[i], s = 480 / Math.max(src.width, src.height);
+    thumb.width = Math.round(src.width * s); thumb.height = Math.round(src.height * s);
+    thumb.getContext('2d').drawImage(src, 0, 0, thumb.width, thumb.height);
+    el.querySelector('.im').append(thumb);
+    el.querySelector('b').textContent = a.title;
+    el.querySelector('span').textContent = `${String(i + 1).padStart(2, '0')} · ${a.year} · ${a.medium}`;
+    el.querySelector('p').textContent = a.desc;
+    el.addEventListener('click', () => { if (!renderer || !artMeshes.length) return; closeCatalogue(); focusArt(i); });
+  });
+}
+
+// ---------- 3D 전시실 ----------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('stage'), antialias: true });
+} catch { renderer = null; }
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060816);
+scene.fog = new THREE.Fog(0x060816, 14, 34);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
+const artMeshes = [];
+const pickables = [];
+
+function domeMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vDir; uniform float uTime;
+      float h(vec3 p){ p = fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float n(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      float fbm(vec3 p){ float v=0.0,a=0.5; for(int k=0;k<5;k++){ v+=a*n(p); p*=2.03; a*=0.5; } return v; }
+      vec3 rotY(vec3 v,float a){ float c=cos(a),s=sin(a); return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z); }
+      void main(){
+        vec3 d = rotY(normalize(vDir), uTime*0.006);
+        float up = clamp(d.y,0.0,1.0);
+        vec3 col = mix(vec3(0.05,0.04,0.12), vec3(0.015,0.02,0.06), up);
+        // 은하수 띠
+        float band = exp(-pow(dot(d, normalize(vec3(0.35,0.55,0.75)))*3.2,2.0));
+        float neb = fbm(d*3.0+3.0);
+        col += band * (0.18*neb) * vec3(0.55,0.45,0.95);
+        col += pow(fbm(d*2.0+11.0),3.0) * vec3(0.55,0.12,0.32) * 0.5;
+        col += pow(fbm(d*2.5+27.0),3.0) * vec3(0.08,0.3,0.45) * 0.5;
+        // 별
+        for(int L=0; L<3; L++){
+          float sc = 90.0 + float(L)*80.0;
+          vec3 cell = floor(d*sc); vec3 fp = fract(d*sc)-0.5;
+          float r = h(cell+float(L)*7.1);
+          float thr = 0.985 - band*0.03;
+          if(r > thr){
+            vec3 off = vec3(h(cell+1.3),h(cell+2.7),h(cell+4.1))-0.5;
+            float dist = length(fp-off*0.6);
+            float tw = 0.65+0.35*sin(uTime*(1.0+r*3.0)+r*80.0);
+            float s = smoothstep(0.12,0.0,dist)*tw*(0.6+(r-thr)*30.0);
+            vec3 tint = mix(vec3(1.0,0.85,0.75), vec3(0.75,0.85,1.0), h(cell+9.0));
+            col += s*tint;
+          }
+        }
+        // 지평선 근처의 노을빛
+        col += vec3(0.35,0.12,0.12)*exp(-up*14.0)*0.6;
+        gl_FragColor = vec4(col,1.0);
+      }`,
+  });
+}
+
+function radialTexture(stops, size = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  stops.forEach(([o, col]) => g.addColorStop(o, col));
+  x.fillStyle = g; x.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function floorTexture() {
+  const s = 2048, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, '#1d1838'); g.addColorStop(0.55, '#0e0d22'); g.addColorStop(1, '#07081a');
+  x.fillStyle = g; x.fillRect(0, 0, s, s);
+  x.strokeStyle = 'rgba(239,233,220,0.10)'; x.lineWidth = 2;
+  for (let r = 1; r <= 10; r++) { x.beginPath(); x.arc(s / 2, s / 2, (r / 10) * s * 0.49, 0, Math.PI * 2); x.stroke(); }
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2; x.beginPath();
+    x.moveTo(s / 2 + Math.cos(a) * s * 0.1, s / 2 + Math.sin(a) * s * 0.1);
+    x.lineTo(s / 2 + Math.cos(a) * s * 0.49, s / 2 + Math.sin(a) * s * 0.49); x.stroke();
+  }
+  x.strokeStyle = 'rgba(255,138,107,0.5)'; x.lineWidth = 4;
+  x.beginPath(); x.arc(s / 2, s / 2, s * 0.098, 0, Math.PI * 2); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+function plaqueTexture(i) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#efe9dc'; x.fillRect(0, 0, 512, 128);
+  x.fillStyle = '#c0573f'; x.font = '500 26px "Noto Sans KR", sans-serif';
+  x.fillText(String(i + 1).padStart(2, '0'), 28, 52);
+  x.fillStyle = '#0b0c1c'; x.font = '700 38px "Gowun Batang", serif';
+  x.fillText(ARTWORKS[i].title, 80, 56, 410);
+  x.fillStyle = '#55566a'; x.font = '400 24px "Noto Sans KR", sans-serif';
+  x.fillText(`${ARTWORKS[i].year} · ${ARTWORKS[i].medium}`, 80, 98, 410);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+let dome, sculpture;
+const pool = radialTexture([[0, 'rgba(255,236,210,0.55)'], [0.5, 'rgba(255,190,160,0.12)'], [1, 'rgba(0,0,0,0)']]);
+
+function buildScene() {
+  dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), domeMaterial());
+  scene.add(dome);
+
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(DOME_R, 96),
+    new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.55, metalness: 0.25 }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+  scene.add(new THREE.HemisphereLight(0x8c86d6, 0x140f24, 0.9));
+  const key = new THREE.PointLight(0xffd7bf, 30, 20, 1.6); key.position.set(0, 3.4, 0); scene.add(key);
+
+  // 낮은 둥근 벽(받침 띠)
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.6, 0.04, 8, 160),
+    new THREE.MeshStandardMaterial({ color: 0xff8a6b, emissive: 0xff8a6b, emissiveIntensity: 0.6 }));
+  rail.rotation.x = Math.PI / 2; rail.position.y = 0.02; scene.add(rail);
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.4, metalness: 0.6 });
+  ARTWORKS.forEach((a, i) => {
+    const src = canvases[i];
+    const H = 2.3, W = Math.min(3.2, H * (src.width / src.height));
+    const h = W / (src.width / src.height);
+    const g = new THREE.Group();
+    const th = (i / N) * Math.PI * 2;
+    g.position.set(Math.sin(th) * WALL_R, ART_Y, -Math.cos(th) * WALL_R);
+    g.lookAt(0, ART_Y, 0);
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, h + 0.16, 0.08), frameMat);
+    frame.position.z = -0.05; g.add(frame);
+
+    const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(W, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    art.userData.index = i; g.add(art);
+
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
+    plaque.position.set(0, -h / 2 - 0.38, 0.01); g.add(plaque);
+
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, h * 1.9), new THREE.MeshBasicMaterial({
+      map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
+    halo.position.z = -0.12; g.add(halo);
+
+    scene.add(g);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({
+      map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+    light.rotation.x = -Math.PI / 2;
+    light.position.set(Math.sin(th) * (WALL_R - 0.9), 0.015, -Math.cos(th) * (WALL_R - 0.9));
+    scene.add(light);
+
+    artMeshes.push({ group: g, art, th, w: W, h });
+    pickables.push(art, frame);
+    frame.userData.index = i;
+  });
+
+  // 가운데 조형물: 받침, 빛나는 구, 도는 고리 셋
+  sculpture = new THREE.Group();
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.7, 48),
+    new THREE.MeshStandardMaterial({ color: 0x1b1832, roughness: 0.35, metalness: 0.5 }));
+  plinth.position.y = 0.35; sculpture.add(plinth);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 24), new THREE.MeshBasicMaterial({ color: 0xffb89a }));
+  core.position.y = 1.75; sculpture.add(core);
+  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, 'rgba(255,190,150,0.9)'], [0.35, 'rgba(255,138,107,0.25)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false }));
+  corona.scale.set(2.6, 2.6, 1); corona.position.y = 1.75; sculpture.add(corona);
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xefe9dc, roughness: 0.3, metalness: 0.9 });
+  sculpture.userData.rings = [0.75, 0.98, 1.2].map((r, k) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012 + k * 0.004, 8, 120), ringMat);
+    ring.position.y = 1.75; ring.rotation.set(Math.PI / 2 + k * 0.5, k * 0.7, 0);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.05 + k * 0.012, 16, 8), new THREE.MeshBasicMaterial({ color: [0x9ad1ff, 0xefe9dc, 0xff8a6b][k] }));
+    moon.position.x = r; ring.add(moon);
+    sculpture.add(ring); return ring;
+  });
+  scene.add(sculpture);
+}
+
+// ---------- 시점 움직임 ----------
+const view = { yaw: -0.6, pitch: 0.06, fov: 62 };
+const cam = { pos: new THREE.Vector3(0, EYE, 0), look: new THREE.Vector3(0, EYE, -1) };
+let tween = null;        // { from:{pos,look}, to:{pos,look}, t0, dur }
+let focused = -1;
+let tourOn = false, tourTimer = 0;
+
+const dirFrom = (yaw, pitch) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+function moveTo(pos, look, dur = 1600) {
+  if (reduce) dur = 1;
+  tween = { from: { pos: cam.pos.clone(), look: cam.look.clone() }, to: { pos, look }, t0: performance.now(), dur };
+}
+
+function focusArt(i) {
+  i = ((i % N) + N) % N;
+  focused = i;
+  const m = artMeshes[i];
+  const target = m.group.position.clone();
+  // 설명 판이 그림을 가리지 않게: 넓은 화면은 판이 오른쪽, 좁은 화면은 아래쪽
+  if (innerWidth > 600) target.add(new THREE.Vector3(Math.cos(m.th), 0, Math.sin(m.th)).multiplyScalar(Math.min(1.1, m.w * 0.3)));
+  else target.y -= 0.75;
+  const dist = Math.max(2.6, Math.max(m.w, m.h * 1.3) * 1.15);
+  const pos = new THREE.Vector3(Math.sin(m.th) * (WALL_R - dist), ART_Y - 0.1, -Math.cos(m.th) * (WALL_R - dist));
+  moveTo(pos, target);
+  view.yaw = m.th; view.pitch = 0.04;
+  const a = ARTWORKS[i];
+  $('pNo').textContent = `${String(i + 1).padStart(2, '0')} / ${N}`;
+  $('pTitle').textContent = a.title;
+  $('pMeta').textContent = [a.artist, a.year, a.medium].filter(Boolean).join(' · ');
+  $('pDesc').textContent = a.desc;
+  $('panel').classList.add('on'); $('panel').setAttribute('aria-hidden', 'false');
+  $('hint').classList.add('off');
+  if (location.hash !== `#work-${i + 1}`) history.replaceState(null, '', `#work-${i + 1}`);
+}
+
+function unfocus() {
+  if (focused < 0) return;
+  focused = -1;
+  const pos = new THREE.Vector3(0, EYE, 0);
+  moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
+  $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden', 'true');
+  if (location.hash.startsWith('#work-')) history.replaceState(null, '', location.pathname + location.search);
+}
+
+function setTour(on) {
+  tourOn = on; tourTimer = performance.now();
+  $('tour').setAttribute('aria-pressed', String(on));
+  $('tour').textContent = on ? '자동 관람 멈추기' : '자동 관람';
+  if (on) focusArt(focused < 0 ? 0 : focused + 1);
+}
+
+// 끌기·누르기
+const pointer = { down: false, x: 0, y: 0, moved: 0, id: null };
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+function pick(cx, cy) {
+  const r = $('stage').getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  return hit ? hit.object.userData.index : -1;
+}
+
+function bindInput() {
+  const st = $('stage');
+  st.addEventListener('pointerdown', (e) => { pointer.down = true; pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved = 0; pointer.id = e.pointerId; st.setPointerCapture(e.pointerId); });
+  st.addEventListener('pointermove', (e) => {
+    if (pointer.down && e.pointerId === pointer.id) {
+      const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
+      pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved += Math.abs(dx) + Math.abs(dy);
+      if (pointer.moved > 6) {
+        if (tourOn) setTour(false);
+        if (focused >= 0) unfocus();
+        const k = (view.fov / 62) * 0.0042;
+        view.yaw -= dx * k; view.pitch = Math.max(-0.5, Math.min(1.25, view.pitch + dy * k));
+      }
+      $('label').style.opacity = 0;
+    } else if (e.pointerType === 'mouse') {
+      const i = pick(e.clientX, e.clientY);
+      st.style.cursor = i >= 0 ? 'pointer' : 'grab';
+      const lb = $('label');
+      if (i >= 0 && i !== focused) { lb.textContent = ARTWORKS[i].title; lb.style.left = `${e.clientX + 16}px`; lb.style.top = `${e.clientY + 12}px`; lb.style.opacity = 1; }
+      else lb.style.opacity = 0;
+    }
+  });
+  const up = (e) => {
+    if (!pointer.down || e.pointerId !== pointer.id) return;
+    pointer.down = false;
+    if (pointer.moved <= 6) {
+      const i = pick(e.clientX, e.clientY);
+      if (tourOn) setTour(false);
+      if (i >= 0) focusArt(i); else if (focused >= 0) unfocus();
+    }
+  };
+  st.addEventListener('pointerup', up);
+  st.addEventListener('pointercancel', () => { pointer.down = false; });
+  st.addEventListener('wheel', (e) => { e.preventDefault(); view.fov = Math.max(35, Math.min(80, view.fov + e.deltaY * 0.03)); }, { passive: false });
+
+  addEventListener('keydown', (e) => {
+    if ($('catalogue').classList.contains('on')) { if (e.key === 'Escape') closeCatalogue(); return; }
+    if (e.key === 'Escape') { if (tourOn) setTour(false); unfocus(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); focusArt(focused < 0 ? nearest() : focused + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); focusArt(focused < 0 ? nearest() : focused - 1); }
+  });
+  $('close').onclick = () => { if (tourOn) setTour(false); unfocus(); };
+  $('prev').onclick = () => { if (tourOn) setTour(false); focusArt(focused - 1); };
+  $('next').onclick = () => { if (tourOn) setTour(false); focusArt(focused + 1); };
+  $('tour').onclick = () => setTour(!tourOn);
+  $('catBtn').onclick = openCatalogue;
+  $('catClose').onclick = closeCatalogue;
+  addEventListener('hashchange', fromHash);
+}
+
+function nearest() {
+  const a = ((view.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  return Math.round((a / (Math.PI * 2)) * N) % N;
+}
+
+function openCatalogue() { if (tourOn) setTour(false); $('catalogue').classList.add('on'); $('catClose').focus(); }
+function closeCatalogue() { $('catalogue').classList.remove('on'); $('catBtn').focus(); }
+
+function fromHash() {
+  const m = /^#work-(\d+)$/.exec(location.hash);
+  if (m && +m[1] >= 1 && +m[1] <= N && +m[1] - 1 !== focused) focusArt(+m[1] - 1);
+  else if (location.hash === '#catalogue') openCatalogue();
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+
+const clock = new THREE.Clock();
+function frame(now) {
+  const t = clock.getElapsedTime();
+  dome.material.uniforms.uTime.value = t;
+  if (!reduce) {
+    sculpture.userData.rings.forEach((r, k) => { r.rotation.z = t * (0.25 + k * 0.12) * (k % 2 ? -1 : 1); });
+  }
+  if (tween) {
+    const p = Math.min(1, (now - tween.t0) / tween.dur), e = ease(p);
+    cam.pos.lerpVectors(tween.from.pos, tween.to.pos, e);
+    cam.look.lerpVectors(tween.from.look, tween.to.look, e);
+    if (p >= 1) tween = null;
+  } else if (focused < 0) {
+    cam.look.copy(cam.pos).add(dirFrom(view.yaw, view.pitch));
+  }
+  if (tourOn && !tween && now - tourTimer > 8000) { tourTimer = now; focusArt(focused + 1); }
+  if (tourOn && tween) tourTimer = now;
+  const fov = focused >= 0 ? 55 : view.fov;
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }
+  camera.position.copy(cam.pos); camera.lookAt(cam.look);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ---------- 시작 ----------
+(async () => {
+  await document.fonts.ready.catch(() => {});
+  await prepareArt();
+  buildCatalogue();
+  if (!renderer) {
+    $('intro').classList.add('gone');
+    $('nogl').style.display = 'block'; $('catClose').hidden = true;
+    $('catalogue').classList.add('on');
+    return;
+  }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  buildScene(); resize(); addEventListener('resize', resize);
+  bindInput();
+  requestAnimationFrame(frame);
+  $('barI').style.width = '100%';
+  $('status').textContent = `작품 ${N}점이 모두 걸렸습니다`;
+  const enter = $('enter'); enter.disabled = false; enter.focus();
+  enter.onclick = () => {
+    $('intro').classList.add('gone'); $('top').hidden = false;
+    setTimeout(() => $('intro').remove(), 1300);
+    if (/^#work-\d+$|^#catalogue$/.test(location.hash)) fromHash();
+    else {
+      $('hint').classList.remove('off');
+      // 들어서면 첫 작품 쪽으로 천천히 고개를 돌림
+      moveTo(cam.pos.clone(), cam.pos.clone().add(dirFrom(0, 0.06)), 2600); view.yaw = 0;
+      setTimeout(() => $('hint').classList.add('off'), 7000);
+    }
+  };
+})();
