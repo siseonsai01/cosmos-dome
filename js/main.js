@@ -53,15 +53,17 @@ scene.fog = new THREE.Fog(0xf3e4d0, 16, 40);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
 const artMeshes = [];
 const pickables = [];
-const CHANDELIER = -2;
+const CHANDELIER = -2, SOFA = -3;
 
 // ---------- 큐레이터 ----------
 // 작품마다 artworks.js 의 curator 글을, 없으면 설명(desc)의 첫 문장을 들려줍니다.
 const CURATOR_SPACE = { title: '크리스탈 샹들리에', say: '돔 한가운데의 샹들리에는 노을빛을 작품 쪽으로 흩어 주는 조명입니다. 천천히 돌면서 반짝이니, 작품 사이를 걸을 때 빛이 바뀌는 것도 느껴 보세요.' };
+const CURATOR_SOFA = { title: '르네상스풍 소파', say: '금박을 입힌 조각 틀과 붉은 벨벳, 둥글게 말린 팔걸이는 르네상스 귀족의 응접실에서 가져온 모양입니다. 잠시 앉아 쉬어 가듯, 이 자리에서 둘레의 작품들을 천천히 바라보세요.' };
 const GREETING = { title: '어서 오세요', say: '저는 이 전시의 큐레이터입니다. 작품 위에 커서를 올리시면 제가 곁에서 이야기를 들려 드릴게요.' };
 let curKey = null, curTimer = 0;
 function curatorNote(i) {
   if (i === CHANDELIER) return CURATOR_SPACE;
+  if (i === SOFA) return CURATOR_SOFA;
   const a = ARTWORKS[i];
   return { title: a.title, say: a.curator || (a.desc.match(/^.+?[.!?。](\s|$)/) || [a.desc])[0] };
 }
@@ -249,6 +251,7 @@ function buildScene() {
   });
 
   buildChandelier();
+  buildSofas();
 }
 
 // 가운데 크리스탈 샹들리에: 놋쇠 고리 세 단, 촛불 전구, 줄줄이 매달린 수정, 아래로 모이는 수정 폭포
@@ -338,9 +341,83 @@ function buildChandelier() {
   zone.position.y = 5.9; zone.userData.index = CHANDELIER; scene.add(zone); pickables.push(zone);
 }
 
+// 르네상스풍 소파: 금박 조각 틀, 붉은 벨벳, 둥글게 말린 팔걸이, 선반으로 깎은 다리
+function renaissanceSofa(gold, velvet, carve) {
+  const g = new THREE.Group();
+  const L = 2.0, D = 0.78;
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  // 다리: 공 모양 발 위에 항아리처럼 깎은 기둥
+  const prof = [[0, 0], [0.07, 0], [0.08, 0.03], [0.05, 0.07], [0.045, 0.1], [0.07, 0.15], [0.075, 0.19], [0.04, 0.24], [0.06, 0.27], [0.06, 0.3], [0, 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
+  const leg = new THREE.LatheGeometry(prof, 20);
+  for (const x of [-L / 2 + 0.08, 0, L / 2 - 0.08]) for (const z of [-D / 2 + 0.08, D / 2 - 0.08]) add(leg, gold, x, 0, z);
+  // 앞 치마널: 가운데가 처진 조각 띠
+  const apron = new THREE.Shape();
+  apron.moveTo(-L / 2, 0); apron.lineTo(L / 2, 0); apron.lineTo(L / 2, -0.12);
+  apron.bezierCurveTo(L / 4, -0.1, 0.25, -0.22, 0, -0.17); apron.bezierCurveTo(-0.25, -0.22, -L / 4, -0.1, -L / 2, -0.12); apron.closePath();
+  const apronGeo = new THREE.ExtrudeGeometry(apron, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 });
+  add(apronGeo, gold, 0, 0.42, D / 2 - 0.02);
+  add(new THREE.BoxGeometry(L + 0.04, 0.1, D), carve, 0, 0.36, 0);
+  // 앉는 쿠션과 테두리 줄
+  add(new THREE.CapsuleGeometry(0.09, L - 0.38, 6, 16), velvet, 0, 0.5, 0.06, 0, 0, Math.PI / 2).scale.set(1, 1, 3.6);
+  add(new THREE.BoxGeometry(L - 0.2, 0.12, D - 0.12), velvet, 0, 0.47, 0.02);
+  add(new THREE.CylinderGeometry(0.018, 0.018, L - 0.2, 8), gold, 0, 0.43, D / 2 - 0.03, 0, 0, Math.PI / 2);
+  // 등받이: 가운데가 솟은 낙타등 모양, 금 테두리
+  const back = new THREE.Shape();
+  back.moveTo(-L / 2 + 0.1, 0); back.lineTo(L / 2 - 0.1, 0); back.lineTo(L / 2 - 0.1, 0.32);
+  back.bezierCurveTo(L / 4, 0.36, 0.35, 0.5, 0, 0.54); back.bezierCurveTo(-0.35, 0.5, -L / 4, 0.36, -L / 2 + 0.1, 0.32); back.closePath();
+  const backGeo = new THREE.ExtrudeGeometry(back, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 4, curveSegments: 24 });
+  add(backGeo, velvet, 0, 0.52, -D / 2 + 0.04, -0.14);
+  const rim = new THREE.CurvePath();
+  rim.add(new THREE.LineCurve3(new THREE.Vector3(-L / 2 + 0.05, 0, 0), new THREE.Vector3(-L / 2 + 0.05, 0.34, 0)));
+  rim.add(new THREE.CubicBezierCurve3(new THREE.Vector3(-L / 2 + 0.05, 0.34, 0), new THREE.Vector3(-L / 4, 0.39, 0), new THREE.Vector3(-0.35, 0.55, 0), new THREE.Vector3(0, 0.59, 0)));
+  rim.add(new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0.59, 0), new THREE.Vector3(0.35, 0.55, 0), new THREE.Vector3(L / 4, 0.39, 0), new THREE.Vector3(L / 2 - 0.05, 0.34, 0)));
+  rim.add(new THREE.LineCurve3(new THREE.Vector3(L / 2 - 0.05, 0.34, 0), new THREE.Vector3(L / 2 - 0.05, 0, 0)));
+  add(new THREE.TubeGeometry(rim, 120, 0.028, 8), gold, 0, 0.52, -D / 2 + 0.11, -0.14);
+  // 등받이 단추(터프팅)
+  const btn = new THREE.SphereGeometry(0.022, 10, 8);
+  [[-0.6, 0.18], [-0.2, 0.2], [0.2, 0.2], [0.6, 0.18], [-0.4, 0.34], [0, 0.4], [0.4, 0.34]].forEach(([x, y]) => add(btn, gold, x, 0.52 + y, -D / 2 + 0.2 + y * 0.14));
+  // 꼭대기 조개 장식
+  const shell = new THREE.Group();
+  for (let k = -3; k <= 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 8), gold); c.position.set(Math.sin(k * 0.3) * 0.08, Math.cos(k * 0.3) * 0.08, 0); c.rotation.z = -k * 0.3; shell.add(c); }
+  shell.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), gold));
+  shell.position.set(0, 0.52 + 0.62, -D / 2 + 0.03); shell.rotation.x = -0.14; g.add(shell);
+  // 팔걸이: 바깥으로 말린 벨벳 두루마리, 끝은 금 소용돌이
+  for (const sx of [-1, 1]) {
+    const x = sx * (L / 2 - 0.02);
+    add(new THREE.BoxGeometry(0.12, 0.2, D - 0.1), velvet, x - sx * 0.02, 0.55, 0);
+    add(new THREE.CylinderGeometry(0.11, 0.11, D - 0.06, 20), velvet, x + sx * 0.03, 0.68, 0, Math.PI / 2);
+    for (const z of [D / 2 - 0.02, -D / 2 + 0.02]) {
+      add(new THREE.TorusGeometry(0.085, 0.022, 8, 24, Math.PI * 1.6), gold, x + sx * 0.03, 0.68, z, 0, 0, sx * 0.6);
+      add(new THREE.SphereGeometry(0.035, 10, 8), gold, x + sx * 0.03, 0.68, z);
+    }
+  }
+  return g;
+}
+
+let sofaZones = [];
+function buildSofas() {
+  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a05a, roughness: 0.32, metalness: 0.85 });
+  const carve = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.55, metalness: 0.1 });
+  const velvet = new THREE.MeshPhysicalMaterial({ color: 0x5e0f1a, roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: 0xd0606a });
+  const zoneMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const R = 1.55, off = Math.PI / N;   // 작품과 작품 사이를 바라보지 않도록 작품 쪽을 향해 놓음
+  for (let k = 0; k < 3; k++) {
+    const a = off + (k / 3) * Math.PI * 2 + Math.PI / N;
+    const s = renaissanceSofa(gold, velvet, carve);
+    s.position.set(Math.sin(a) * R, 0, -Math.cos(a) * R);
+    s.rotation.y = Math.PI - a; s.scale.setScalar(0.88);   // 등받이는 가운데, 앉는 쪽은 바깥 벽을 향함
+    scene.add(s);
+    const zone = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.2, 0.9), zoneMat);
+    zone.position.y = 0.6; zone.userData.index = SOFA; s.add(zone); pickables.push(zone);
+  }
+  // 소파 아래 둥근 그림자
+  const sh = new THREE.Mesh(new THREE.RingGeometry(0.9, 2.4, 64), new THREE.MeshBasicMaterial({ color: 0x8a5a30, transparent: true, opacity: 0.08, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; scene.add(sh);
+}
+
 // ---------- 시점 움직임 ----------
-const view = { yaw: -0.6, pitch: 0.2, fov: 62 };
-const BACK = 5.0;          // 가운데에서 물러선 거리
+const view = { yaw: -0.6, pitch: 0.26, fov: 62 };
+const BACK = 6.6;          // 가운데에서 물러선 거리
 const freePos = (yaw) => new THREE.Vector3(-Math.sin(yaw) * BACK, EYE, Math.cos(yaw) * BACK);
 const cam = { pos: freePos(-0.6), look: new THREE.Vector3(0, EYE, -1) };
 let tween = null;        // { from:{pos,look}, to:{pos,look}, t0, dur }
@@ -396,7 +473,7 @@ function unfocus() {
   if (focused < 0) return;
   focused = -1;
   if (curKey !== null && curKey !== 'greet') hideCurator();
-  view.pitch = 0.2;
+  view.pitch = 0.26;
   const pos = freePos(view.yaw);
   moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
   $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden', 'true');
@@ -440,7 +517,7 @@ function bindInput() {
     } else if (e.pointerType === 'mouse') {
       const i = pick(e.clientX, e.clientY);
       st.style.cursor = i >= 0 ? 'pointer' : 'grab';
-      if (i >= 0 || i === CHANDELIER) showCurator(curatorNote(i), i, { x: e.clientX, y: e.clientY });
+      if (i >= 0 || i === CHANDELIER || i === SOFA) showCurator(curatorNote(i), i, { x: e.clientX, y: e.clientY });
       else if (curKey !== null && curKey !== 'greet') hideCurator(250);
     }
   });
@@ -554,7 +631,7 @@ function frame(now) {
     else {
       $('hint').classList.remove('off');
       // 들어서면 첫 작품 쪽으로 천천히 고개를 돌림
-      moveTo(freePos(0), freePos(0).add(dirFrom(0, 0.2)), 2600); view.yaw = 0;
+      moveTo(freePos(0), freePos(0).add(dirFrom(0, 0.26)), 2600); view.yaw = 0;
       setTimeout(() => $('hint').classList.add('off'), 7000);
       setTimeout(() => { if (curKey === null) { showCurator(GREETING, 'greet', null); hideCurator(6500); } }, 1800);
     }
