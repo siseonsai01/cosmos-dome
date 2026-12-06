@@ -156,6 +156,26 @@ export const ARTWORKS = [
   },
 ];
 
+// ---------- 새 작품을 걸 빈 자리 6개 ----------
+// 작품이 준비되면 해당 자리의 title·artist·year·medium·size·desc 를 고치고 image: 'works/파일이름.jpg' 를 넣으세요.
+for (let k = 6; k <= 11; k++) {
+  ARTWORKS.push({
+    title: `작품 준비 중 ${String(k).padStart(2, '0')}`,
+    desc: '곧 새로운 업싸이클링 작품이 걸릴 자리입니다.',
+    curator: '이 자리에는 곧 새 작품이 걸립니다. 버려진 재료가 어떤 모습으로 다시 태어날지, 다음 전시를 기다려 주세요.',
+    w: 1200, h: 1500,
+    paint(ctx, w, h, rnd) {
+      // 밑칠한 리넨 캔버스
+      ground(ctx, w, h, '#f6efe2', '#ece1cd');
+      for (let i = 0; i < 5000; i++) { ctx.fillStyle = `rgba(120,95,60,${0.03 + rnd() * 0.05})`; ctx.fillRect(rnd() * w, rnd() * h, rnd() < 0.5 ? 6 : 1, rnd() < 0.5 ? 1 : 6); }
+      ctx.strokeStyle = 'rgba(150,110,60,0.35)'; ctx.lineWidth = 3; ctx.strokeRect(80, 80, w - 160, h - 160);
+      ctx.fillStyle = '#b08a52'; ctx.textAlign = 'center';
+      ctx.font = '700 120px "Binggrae", sans-serif'; ctx.fillText(String(k).padStart(2, '0'), w / 2, h / 2 - 20);
+      ctx.font = '400 58px "Binggrae", sans-serif'; ctx.fillStyle = '#8c7458'; ctx.fillText('작품 준비 중', w / 2, h / 2 + 80);
+    },
+  });
+}
+
 // 같은 그림이 매번 같게 나오도록 작품마다 고정된 난수를 씁니다.
 export function seeded(seed) {
   let s = seed >>> 0;

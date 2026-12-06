@@ -7,8 +7,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const N = ARTWORKS.length;
 // 작가 · 연도 · 재료 · 크기 중 적힌 것만 한 줄로
 const metaOf = (a) => [a.artist, a.year, a.medium, a.size].filter(Boolean).join(' · ');
-const WALL_R = 9;          // 작품이 걸리는 둥근 벽 반지름
-const DOME_R = 18;         // 돔 반지름
+const WALL_R = 11.5;         // 작품이 걸리는 둥근 벽 반지름
+const DOME_R = 26;         // 돔 반지름
 const EYE = 1.6;           // 눈높이
 const ART_Y = 2.2;        // 작품 중심 높이
 
@@ -49,7 +49,7 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf6e3cc);
-scene.fog = new THREE.Fog(0xf3e4d0, 16, 40);
+scene.fog = new THREE.Fog(0xf3e4d0, 26, 60);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
 const artMeshes = [];
 const pickables = [];
@@ -300,7 +300,9 @@ const posterVideo = Object.assign(document.createElement('video'), { src: 'works
 posterVideo.setAttribute('muted', ''); posterVideo.setAttribute('playsinline', '');
 function buildPoster(frameMats) {
   const g = new THREE.Group();
-  const th = -Math.PI / N, R = WALL_R - 1.4;   // 첫 작품과 마지막 작품 사이
+  // 소파 앞, 입구 쪽을 바라보도록 세움
+  // 첫 작품(표범)과 마지막 자리 사이, 벽 앞 빈 곳에 세움 (걸어 다니는 시점보다 바깥이라 앞을 가리지 않음)
+  const th = -Math.PI / N, R = WALL_R - 1.3;
   g.position.set(Math.sin(th) * R, 0, -Math.cos(th) * R);
   g.lookAt(0, 0, 0);
   const h = 2.4, w = h * 9 / 16, S = 0.55;
@@ -384,7 +386,7 @@ function buildScene() {
   sun.position.copy(SUN_DIR).multiplyScalar(22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   scene.add(sun);
   // 수정이 반짝이도록 주변 반사광
@@ -407,7 +409,8 @@ function buildScene() {
   const frameMats = renaissanceFrameMaterials();
   ARTWORKS.forEach((a, i) => {
     const src = canvases[i];
-    const H = 3.1, W = Math.min(4.4, H * (src.width / src.height));
+    const slot = (2 * Math.PI * (WALL_R - 0.3)) / N - 2 * FW - 1.0;  // 옆 액자와 겹치지 않는 최대 폭
+    const H = 3.1, W = Math.min(4.4, slot, H * (src.width / src.height));
     const h = W / (src.width / src.height);
     const g = new THREE.Group();
     const th = (i / N) * Math.PI * 2;
@@ -620,10 +623,10 @@ function buildSofas() {
 
 // ---------- 시점 움직임 ----------
 const view = { yaw: -0.6, pitch: 0.26, fov: 62 };
-const BACK = 6.6;          // 가운데에서 물러선 거리
+const BACK = 8.2;          // 가운데에서 물러선 거리
 // 전시실 전체 보기: 벽 바깥 높은 곳에서 돔 안을 내려다봄 (가까운 쪽 벽은 비쳐 보이지 않음)
 let overview = false, idleSpin = true;
-const OV = { dist: 14.5, height: 5.2 };
+const OV = { dist: 19, height: 6.2 };
 const overPos = (yaw) => new THREE.Vector3(-Math.sin(yaw) * OV.dist, OV.height, Math.cos(yaw) * OV.dist);
 const OV_LOOK = new THREE.Vector3(0, 1.9, 0);
 function setOverview(on, dur = 1800) {
