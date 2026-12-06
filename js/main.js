@@ -5,6 +5,8 @@ import { ARTWORKS, renderArtwork } from './artworks.js';
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const N = ARTWORKS.length;
+// 작가 · 연도 · 재료 · 크기 중 적힌 것만 한 줄로
+const metaOf = (a) => [a.artist, a.year, a.medium, a.size].filter(Boolean).join(' · ');
 const WALL_R = 9;          // 작품이 걸리는 둥근 벽 반지름
 const DOME_R = 18;         // 돔 반지름
 const EYE = 1.6;           // 눈높이
@@ -33,7 +35,7 @@ function buildCatalogue() {
     thumb.getContext('2d').drawImage(src, 0, 0, thumb.width, thumb.height);
     el.querySelector('.im').append(thumb);
     el.querySelector('b').textContent = a.title;
-    el.querySelector('span').textContent = `${String(i + 1).padStart(2, '0')} · ${a.year} · ${a.medium}`;
+    el.querySelector('span').textContent = `${String(i + 1).padStart(2, '0')} · ${metaOf(a)}`;
     el.querySelector('p').textContent = a.desc;
     el.addEventListener('click', () => { if (!renderer || !artMeshes.length) return; closeCatalogue(); focusArt(i); });
   });
@@ -139,7 +141,7 @@ function plaqueTexture(i) {
   x.fillStyle = '#0b0c1c'; x.font = '700 38px "Gowun Batang", serif';
   x.fillText(ARTWORKS[i].title, 80, 56, 410);
   x.fillStyle = '#55566a'; x.font = '400 24px "Noto Sans KR", sans-serif';
-  x.fillText(`${ARTWORKS[i].year} · ${ARTWORKS[i].medium}`, 80, 98, 410);
+  x.fillText(metaOf(ARTWORKS[i]), 80, 98, 410);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -336,7 +338,7 @@ function focusArt(i) {
   const a = ARTWORKS[i];
   $('pNo').textContent = `${String(i + 1).padStart(2, '0')} / ${N}`;
   $('pTitle').textContent = a.title;
-  $('pMeta').textContent = [a.artist, a.year, a.medium].filter(Boolean).join(' · ');
+  $('pMeta').textContent = metaOf(a);
   $('pDesc').textContent = a.desc;
   $('pDesc').hidden = true; $('more').setAttribute('aria-expanded', 'false');
   $('panel').classList.add('on'); $('panel').setAttribute('aria-hidden', 'false');

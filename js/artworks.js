@@ -38,28 +38,11 @@ function ground(ctx, w, h, top, bottom) {
 
 export const ARTWORKS = [
   {
-    title: '성운의 숨', year: 2026, medium: '디지털 회화',
-    desc: '별이 태어나는 가스 구름을 숨 쉬는 몸처럼 그렸습니다. 붉은 수소와 푸른 산소가 겹치는 자리에서 새 별 세 개가 빛을 냅니다.',
-    w: 1024, h: 1280,
-    paint(ctx, w, h, rnd) {
-      ground(ctx, w, h, '#0a0620', '#05030f');
-      ctx.globalCompositeOperation = 'lighter';
-      const cols = ['#ff4f7a', '#ff8a5c', '#3fa7ff', '#7b5cff', '#2de0c8'];
-      for (let i = 0; i < 260; i++) {
-        const t = rnd();
-        const x = w * (0.5 + Math.sin(t * 9) * 0.28 + (rnd() - 0.5) * 0.3);
-        const y = h * (0.15 + t * 0.7 + (rnd() - 0.5) * 0.12);
-        glow(ctx, x, y, 40 + rnd() * 160, cols[(i + (t * 5 | 0)) % cols.length], 0.05 + rnd() * 0.06);
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      stars(ctx, w, h, rnd, 900);
-      ctx.globalCompositeOperation = 'lighter';
-      [[0.42, 0.38], [0.6, 0.55], [0.48, 0.7]].forEach(([a, b]) => {
-        glow(ctx, w * a, h * b, 70, '#ffffff', 0.9);
-        glow(ctx, w * a, h * b, 200, '#ffd0e0', 0.25);
-      });
-      ctx.globalCompositeOperation = 'source-over';
-    },
+    title: '순백의 눈빛',
+    medium: '3D 프린팅, 폴리에스테르(폐웨딩드레스)',
+    size: '77 × 77 cm',
+    desc: '버려진 웨딩드레스의 폴리에스테르 천을 구겨 눈 덮인 털결처럼 펼치고, 3D 프린터로 출력한 무늬와 발톱 자국을 올려 순백의 표범 얼굴을 빚었습니다. 한때 하루를 위해 입었던 드레스가 보랏빛 눈을 가진 생명으로 다시 태어나, 순백의 화면 너머에서 관람객을 바라봅니다.',
+    image: 'works/white-tiger.webp',
   },
   {
     title: '궤도 연습', year: 2026, medium: '디지털 드로잉',
