@@ -59,6 +59,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #panel .ic{flex:none;min-width:36px;height:36px;border-radius:18px;border:0;background:transparent;font-size:14px;color:var(--ink);padding:0 8px}
 #panel .ic:hover{background:var(--line)}
 #more[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+/* 크게 보기: 3D를 거치지 않고 원본 사진을 그대로 */
+#viewer{position:fixed;inset:0;z-index:30;background:rgba(22,16,12,.95);display:flex;flex-direction:column}
+#vScroll{flex:1;overflow:auto;display:grid;place-items:center;touch-action:pan-x pan-y pinch-zoom}
+#vImg{display:block;max-width:96vw;max-height:calc(100vh - 64px);cursor:zoom-in;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#viewer.full #vScroll{display:block}
+#viewer.full #vImg{max-width:none;max-height:none;margin:0 auto;cursor:zoom-out}
+#vCap{color:#efe9dc;font-size:12px;text-align:center;margin:0;padding:10px 60px 14px}
+#vClose{position:absolute;top:10px;right:10px;z-index:1;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px}
 #panel .desc{margin:2px 10px 8px 0;font-size:12.5px;line-height:1.55;max-width:420px}
 
 /* 안내 */
@@ -108,6 +116,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <span class="no" id="pNo"></span>
     <span class="ttl" id="pTitle"></span>
     <span class="meta" id="pMeta"></span>
+    <button class="ic" id="zoom">크게 보기</button>
     <button class="ic" id="more" aria-expanded="false" aria-controls="pDesc">설명</button>
     <button class="ic" id="prev" aria-label="이전 작품">←</button>
     <button class="ic" id="next" aria-label="다음 작품">→</button>
@@ -115,6 +124,12 @@ button{font:inherit;color:inherit;cursor:pointer}
   </div>
   <p class="desc" id="pDesc" hidden></p>
 </aside>
+
+<div id="viewer" role="dialog" aria-modal="true" aria-label="작품 크게 보기" hidden>
+  <button id="vClose" aria-label="크게 보기 닫기">×</button>
+  <div id="vScroll"><img id="vImg" alt=""></div>
+  <p id="vCap">누르면 원본 크기 · 다시 누르면 화면에 맞춤</p>
+</div>
 
 <div id="hint" class="off">끌어서 둘러보기 · 작품을 누르면 가까이 갑니다</div>
 <div id="label"></div>

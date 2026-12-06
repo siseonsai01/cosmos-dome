@@ -37,7 +37,7 @@ function buildCatalogue() {
     el.querySelector('b').textContent = a.title;
     el.querySelector('span').textContent = `${String(i + 1).padStart(2, '0')} · ${metaOf(a)}`;
     el.querySelector('p').textContent = a.desc;
-    el.addEventListener('click', () => { if (!renderer || !artMeshes.length) return; closeCatalogue(); focusArt(i); });
+    el.addEventListener('click', () => { if (!renderer || !artMeshes.length) { openViewer(i); return; } closeCatalogue(); focusArt(i); });
   });
 }
 
@@ -331,7 +331,7 @@ function focusArt(i) {
   target.y -= 0.3;
   // 그림이 화면의 대부분을 채우는 거리
   const vh = 2 * Math.tan((55 / 2) * Math.PI / 180);
-  const dist = Math.max(2.4, m.h / (0.74 * vh), m.w / (0.84 * vh * camera.aspect));
+  const dist = Math.max(2.2, m.h / (0.8 * vh), m.w / (0.88 * vh * camera.aspect));
   const pos = new THREE.Vector3(Math.sin(m.th) * (WALL_R - 0.3 - dist), ART_Y - 0.1, -Math.cos(m.th) * (WALL_R - 0.3 - dist));
   moveTo(pos, target);
   view.yaw = m.th; view.pitch = 0.04;
@@ -345,6 +345,17 @@ function focusArt(i) {
   $('hint').classList.add('off');
   if (location.hash !== `#work-${i + 1}`) history.replaceState(null, '', `#work-${i + 1}`);
 }
+
+// 크게 보기: 원본 이미지(없으면 그림 캔버스)를 화면 가득
+function openViewer(i) {
+  if (tourOn) setTour(false);
+  const a = ARTWORKS[i];
+  $('vImg').src = a.image || canvases[i].toDataURL('image/png');
+  $('vImg').alt = a.title;
+  $('viewer').classList.remove('full');
+  $('viewer').hidden = false; $('vClose').focus();
+}
+function closeViewer() { $('viewer').hidden = true; (focused >= 0 ? $('zoom') : document.body).focus(); }
 
 function unfocus() {
   if (focused < 0) return;
@@ -404,7 +415,7 @@ function bindInput() {
     if (pointer.moved <= 6) {
       const i = pick(e.clientX, e.clientY);
       if (tourOn) setTour(false);
-      if (i >= 0) focusArt(i); else if (focused >= 0) unfocus();
+      if (i >= 0 && i === focused && !tween) openViewer(i); else if (i >= 0) focusArt(i); else if (focused >= 0) unfocus();
     }
   };
   st.addEventListener('pointerup', up);
@@ -412,12 +423,16 @@ function bindInput() {
   st.addEventListener('wheel', (e) => { e.preventDefault(); view.fov = Math.max(35, Math.min(80, view.fov + e.deltaY * 0.03)); }, { passive: false });
 
   addEventListener('keydown', (e) => {
+    if (!$('viewer').hidden) { if (e.key === 'Escape') closeViewer(); return; }
     if ($('catalogue').classList.contains('on')) { if (e.key === 'Escape') closeCatalogue(); return; }
     if (e.key === 'Escape') { if (tourOn) setTour(false); unfocus(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); focusArt(focused < 0 ? nearest() : focused + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); focusArt(focused < 0 ? nearest() : focused - 1); }
   });
   $('close').onclick = () => { if (tourOn) setTour(false); unfocus(); };
+  $('zoom').onclick = () => { if (focused >= 0) openViewer(focused); };
+  $('vClose').onclick = closeViewer;
+  $('vImg').onclick = () => $('viewer').classList.toggle('full');
   $('more').onclick = () => { const open = $('pDesc').hidden; $('pDesc').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); };
   $('prev').onclick = () => { if (tourOn) setTour(false); focusArt(focused - 1); };
   $('next').onclick = () => { if (tourOn) setTour(false); focusArt(focused + 1); };
@@ -443,7 +458,7 @@ function fromHash() {
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
