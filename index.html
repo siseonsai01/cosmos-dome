@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>COSMOS DOME 온라인 미술관</title>
-<meta name="description" content="노을빛 돔 아래 다섯 점의 우주 작품을 걸어 둔 3D 온라인 미술관">
+<title>지음업싸이클링 온라인전시관</title>
+<meta name="description" content="버려진 것에 새 숨을 불어넣은 업싸이클링 작품을 둘러보는 3D 온라인 전시관">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE   따뜻하고 환한 오후의 미술관. 말은 적게, 빛은 작품에.
 IDEA    천체 투영관 돔에 노을빛이 든 시간: 금빛 별자리 선이 그려진 하늘 아래 크림색 둥근 벽에 작품이 걸린다.
 PICTURE 화면 전체가 3D 돔 전시실. 중앙의 금빛 해 조형물, 둘레의 다섯 작품.
 COLOUR  크림 #f6efe4, 짙은 갈색 글씨 #2b1d14, 테라코타 #c8572f 한 가지 강조.
-TYPE    로고 Cinzel, 작품 제목 Gowun Batang, 본문 Noto Sans KR.
+TYPE    로고와 작품 제목 Gowun Batang, 본문 Noto Sans KR.
 LAYOUT  전체 화면 캔버스 위에 얇은 상단 띠, 오른쪽 작품 설명 판, 아래 안내. 600px 아래에선 설명 판이 아래에서 올라온다.
 */
 :root{color-scheme:light;--bg:#f6efe4;--ink:#2b1d14;--dim:#7a6453;--line:rgba(43,29,20,.16);--glass:rgba(255,250,242,.84);--acc:#c8572f}
@@ -25,7 +25,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR"
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.logo{font-family:Cinzel,serif;font-weight:700;letter-spacing:.08em}
+.logo{font-family:"Gowun Batang",serif;font-weight:700;letter-spacing:.02em}
 
 /* 상단 띠 */
 .top{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px max(2vw,12px);background:linear-gradient(rgba(246,239,228,.9),rgba(246,239,228,0));z-index:5;flex-wrap:wrap}
@@ -103,10 +103,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="stage" aria-label="COSMOS DOME 3D 전시실. 작품 목록 단추로 모든 작품을 글로 볼 수 있습니다."></canvas>
+<canvas id="stage" aria-label="지음업싸이클링 온라인전시관 3D 전시실. 작품 목록 단추로 모든 작품을 글로 볼 수 있습니다."></canvas>
 
 <header class="top" id="top" hidden>
-  <div class="logo">COSMOS DOME<small>온라인 미술관</small></div>
+  <div class="logo">지음업싸이클링 온라인전시관</div>
   <button class="btn" id="tour" aria-pressed="false">자동 관람</button>
   <button class="btn" id="catBtn">작품 목록</button>
 </header>
@@ -156,8 +156,8 @@ button{font:inherit;color:inherit;cursor:pointer}
         <circle cx="200" cy="178" r="18" fill="#f0a24a"/><circle cx="200" cy="178" r="30" fill="#f0a24a" opacity=".25"/>
       </svg>
     </div>
-    <h1 class="logo">COSMOS DOME</h1>
-    <p>노을빛이 드는 둥근 돔 전시실에 우주를 그린 다섯 작품이 걸려 있습니다. 가운데에 서서 천천히 둘러보세요.</p>
+    <h1 class="logo">지음업싸이클링<br>온라인전시관</h1>
+    <p>버려진 것에 새 숨을 불어넣은 업싸이클링 작품을 노을빛 돔 전시실에 모았습니다. 가운데에 서서 천천히 둘러보세요.</p>
     <div class="bar"><i id="barI"></i></div>
     <div id="status" role="status">전시실을 준비하고 있습니다</div>
     <button class="btn solid" id="enter" disabled>입장하기</button>
