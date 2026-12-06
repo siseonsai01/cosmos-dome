@@ -170,11 +170,11 @@ function plaqueTexture(i) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const x = c.getContext('2d');
   x.fillStyle = '#efe9dc'; x.fillRect(0, 0, 512, 128);
-  x.fillStyle = '#c0573f'; x.font = '500 26px "Noto Sans KR", sans-serif';
+  x.fillStyle = '#c0573f'; x.font = '500 26px "Binggrae", sans-serif';
   x.fillText(String(i + 1).padStart(2, '0'), 28, 52);
-  x.fillStyle = '#0b0c1c'; x.font = '700 38px "Gowun Batang", serif';
+  x.fillStyle = '#0b0c1c'; x.font = '700 38px "Binggrae", sans-serif';
   x.fillText(ARTWORKS[i].title, 80, 56, 410);
-  x.fillStyle = '#55566a'; x.font = '400 24px "Noto Sans KR", sans-serif';
+  x.fillStyle = '#55566a'; x.font = '400 24px "Binggrae", sans-serif';
   x.fillText(metaOf(ARTWORKS[i]), 80, 98, 410);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -324,16 +324,69 @@ function buildPoster(frameMats) {
   scene.add(g);
 }
 
+// ---------- 햇빛 ----------
+// 해는 오른쪽 뒤 높은 곳(고도 약 45°)에 있고, 그 빛이 돔 안으로 비스듬히 기둥처럼 내려와 바닥에 밝은 자국을 남깁니다.
+const SUN_DIR = new THREE.Vector3(0.62, 0.72, -0.31).normalize();
+let dust;
+function beamTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const x = c.getContext('2d'), img = x.createImageData(64, 256);
+  for (let v = 0; v < 256; v++) for (let u = 0; u < 64; u++) {
+    const t = v / 255, across = Math.exp(-(((u / 63) - 0.5) ** 2) * 18);
+    const along = Math.min(1, t / 0.35) * (0.55 + 0.45 * t);   // 위(돔 쪽)에서 서서히 짙어짐
+    const k = (u + v * 64) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = 255 * across * along;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function patchTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.filter = 'blur(9px)'; x.fillStyle = '#fff'; x.fillRect(22, 14, 84, 100);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildSunbeams() {
+  const rig = new THREE.Group();
+  const bTex = beamTexture(), pTex = patchTexture();
+  const beamMat = new THREE.MeshBasicMaterial({ map: bTex, color: 0xffd9a0, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  const patchMat = new THREE.MeshBasicMaterial({ map: pTex, color: 0xffe2b5, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const h = new THREE.Vector2(SUN_DIR.x, SUN_DIR.z).normalize(), perp = new THREE.Vector2(-h.y, h.x);
+  const elev = Math.asin(SUN_DIR.y), L = 17;
+  const up = new THREE.Vector3(0, 1, 0), dustPts = [];
+  [[-2, 0.55], [-1, 0.8], [0, 0.65], [1, 0.9], [2, 0.5]].forEach(([k, w]) => {
+    const fx = -0.6 + perp.x * k * 1.0, fz = 0.6 + perp.y * k * 1.0;
+    const foot = new THREE.Vector3(fx, 0, fz), mid = foot.clone().addScaledVector(SUN_DIR, L / 2);
+    const beam = new THREE.Group(); beam.position.copy(mid); beam.quaternion.setFromUnitVectors(up, SUN_DIR);
+    for (const r of [0, Math.PI / 2]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, L), beamMat); pl.rotation.y = r; pl.material = beamMat; beam.add(pl); }
+    // 텍스처의 아래쪽(v=0)이 돔 쪽이 되도록 뒤집음
+    beam.rotateX(Math.PI); rig.add(beam);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.15, w / Math.sin(elev) * 1.1), patchMat);
+    patch.rotation.set(-Math.PI / 2, 0, Math.atan2(h.x, h.y)); patch.position.set(fx, 0.02, fz); rig.add(patch);
+    for (let n = 0; n < 70; n++) { const p = foot.clone().addScaledVector(SUN_DIR, Math.random() * 7); p.x += (Math.random() - 0.5) * w * 0.8; p.z += (Math.random() - 0.5) * w * 0.8; dustPts.push(p.x, p.y, p.z); }
+  });
+  scene.add(rig);
+  // 햇살 속을 떠다니는 먼지
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(dustPts, 3));
+  dust = new THREE.Points(geo, new THREE.PointsMaterial({ map: radialTexture([[0, "rgba(255,240,210,1)"], [0.35, "rgba(255,225,170,0.5)"], [1, "rgba(255,210,150,0)"]], 64), color: 0xfff0d0, size: 0.06, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  dust.userData.base = Float32Array.from(dustPts); scene.add(dust);
+}
+
 function buildScene() {
   dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), domeMaterial());
   scene.add(dome);
 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(DOME_R, 96),
     new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.75, metalness: 0 }));
-  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-  scene.add(new THREE.HemisphereLight(0xfff4e4, 0xd9c1a0, 1.9));
-  const sun = new THREE.DirectionalLight(0xffd9ad, 1.1); sun.position.set(6, 9, -5); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xfff4e4, 0xd9c1a0, 1.45));
+  // 비스듬히 들어오는 햇빛: 그림자를 드리움
+  const sun = new THREE.DirectionalLight(0xffdcae, 2.4);
+  sun.position.copy(SUN_DIR).multiplyScalar(22);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  scene.add(sun);
   // 수정이 반짝이도록 주변 반사광
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.3;
@@ -341,7 +394,7 @@ function buildScene() {
   // 크림색 둥근 벽과 위쪽 금빛 띠
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(WALL_R + 0.22, WALL_R + 0.22, 4.4, 160, 1, true),
     new THREE.MeshStandardMaterial({ color: 0xf5ebdc, roughness: 0.95, side: THREE.BackSide }));
-  wall.position.y = 2.2; scene.add(wall);
+  wall.position.y = 2.2; wall.receiveShadow = true; scene.add(wall);
   const cornice = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.18, 0.06, 8, 160),
     new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.7 }));
   cornice.rotation.x = Math.PI / 2; cornice.position.y = 4.4; scene.add(cornice); corniceRef = cornice;
@@ -398,6 +451,10 @@ function buildScene() {
   buildChandelier();
   buildSofas();
   buildPoster(frameMats);
+  buildSunbeams();
+  // 소파·이젤·액자가 햇빛 그림자를 드리우도록
+  scene.traverse((o) => { if (o.isMesh && o.material && o.material.colorWrite !== false && !o.material.transparent && o !== floor && o !== wall && o !== dome) o.castShadow = true; });
+  artMeshes.forEach((m) => m.group.traverse((o) => { o.castShadow = false; }));
 }
 
 // 가운데 크리스탈 샹들리에: 놋쇠 고리 세 단, 촛불 전구, 줄줄이 매달린 수정, 아래로 모이는 수정 폭포
@@ -755,6 +812,7 @@ function frame(now) {
   if (!reduce) artTime.value = t;
   if (!reduce) {
     sculpture.rotation.y = t * 0.05;
+    if (dust) { const a = dust.geometry.attributes.position, b = dust.userData.base; for (let k = 0; k < a.count; k++) { a.array[k * 3] = b[k * 3] + Math.sin(t * 0.3 + k) * 0.12; a.array[k * 3 + 1] = b[k * 3 + 1] + Math.sin(t * 0.2 + k * 1.7) * 0.15; } a.needsUpdate = true; }
     sculpture.userData.sparks.forEach((s) => { const v = Math.max(0, Math.sin(t * 2.2 + s.userData.ph)) ** 8; s.scale.setScalar(0.04 + v * 0.45); s.material.opacity = v; });
   }
   if (tween) {
@@ -785,6 +843,7 @@ function frame(now) {
 
 // ---------- 시작 ----------
 (async () => {
+  await Promise.all(['400 24px Binggrae', '700 38px Binggrae'].map((f) => document.fonts.load(f))).catch(() => {});
   await document.fonts.ready.catch(() => {});
   await prepareArt();
   buildCatalogue();
@@ -797,6 +856,7 @@ function frame(now) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   buildScene(); resize(); addEventListener('resize', resize);
   bindInput();
   requestAnimationFrame(frame);

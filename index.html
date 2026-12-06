@@ -5,27 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>지음업싸이클링 온라인전시관</title>
 <meta name="description" content="버려진 것에 새 숨을 불어넣은 업싸이클링 작품을 둘러보는 3D 온라인 전시관">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE   따뜻하고 환한 오후의 미술관. 말은 적게, 빛은 작품에.
 IDEA    천체 투영관 돔에 노을빛이 든 시간: 금빛 별자리 선이 그려진 하늘 아래 크림색 둥근 벽에 작품이 걸린다.
 PICTURE 화면 전체가 3D 돔 전시실. 중앙의 금빛 해 조형물, 둘레의 다섯 작품.
 COLOUR  크림 #f6efe4, 짙은 갈색 글씨 #2b1d14, 테라코타 #c8572f 한 가지 강조.
-TYPE    로고와 작품 제목 Gowun Batang, 본문 Noto Sans KR.
+TYPE    빙그레체(Binggrae, 빙그레·윤디자인) 한 가족: 제목은 Bold, 본문은 Regular.
 LAYOUT  전체 화면 캔버스 위에 얇은 상단 띠, 오른쪽 작품 설명 판, 아래 안내. 600px 아래에선 설명 판이 아래에서 올라온다.
 */
+@font-face{font-family:"Binggrae";font-weight:400;font-display:swap;src:url(fonts/Binggrae.woff2) format("woff2")}
+@font-face{font-family:"Binggrae";font-weight:700;font-display:swap;src:url(fonts/Binggrae-Bold.woff2) format("woff2")}
 :root{color-scheme:light;--bg:#f6efe4;--ink:#2b1d14;--dim:#7a6453;--line:rgba(43,29,20,.16);--glass:rgba(255,250,242,.84);--acc:#c8572f}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;word-break:keep-all;overflow-wrap:break-word}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Binggrae",system-ui,sans-serif;overflow:hidden;word-break:keep-all;overflow-wrap:break-word}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.logo{font-family:"Gowun Batang",serif;font-weight:700;letter-spacing:.02em}
+.logo{font-family:"Binggrae",sans-serif;font-weight:700;letter-spacing:.02em}
 
 /* 상단 띠 */
 .top{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px max(2vw,12px);background:linear-gradient(rgba(246,239,228,.9),rgba(246,239,228,0));z-index:5;flex-wrap:wrap}
@@ -59,7 +58,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #panel .info{flex:1 1 auto;min-width:0;padding:3px 6px 3px 0}
 #panel .line{display:flex;align-items:baseline;gap:8px;min-width:0}
 #panel .no{flex:none;font-size:11px;color:var(--acc);font-weight:700;white-space:nowrap}
-#panel .ttl{font:700 14px/1.3 "Gowun Batang",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#panel .ttl{font:700 14px/1.3 "Binggrae",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #panel .meta{display:block;color:var(--dim);font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(380px,48vw)}
 #panel .ic{flex:none;min-width:36px;height:36px;border-radius:18px;border:0;background:transparent;font-size:14px;color:var(--ink);padding:0 8px}
 #panel .ic:hover{background:var(--line)}
@@ -85,20 +84,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 #curator.dock.greet{bottom:56px}
 #curator .av{flex:none;width:34px;height:34px;border-radius:50%;background:#fbe3cc;border:1px solid rgba(200,87,47,.35);display:grid;place-items:center}
 #curator .who{display:block;font-size:10.5px;font-weight:700;color:var(--acc);letter-spacing:.04em}
-#curator .ttl{display:block;font:700 14px/1.3 "Gowun Batang",serif;margin:1px 0 3px}
+#curator .ttl{display:block;font:700 14px/1.3 "Binggrae",sans-serif;margin:1px 0 3px}
 #curator .say{display:block;font-size:12.5px;line-height:1.55;color:var(--ink)}
 
 /* 작품 목록 */
 #catalogue{position:fixed;inset:0;z-index:10;background:rgba(246,239,228,.97);backdrop-filter:blur(10px);overflow-y:auto;padding:84px max(5vw,16px) 48px;display:none}
 #catalogue.on{display:block}
-#catalogue h2{font:700 clamp(30px,4vw,44px)/1.1 "Gowun Batang",serif;margin:0 0 6px}
+#catalogue h2{font:700 clamp(30px,4vw,44px)/1.1 "Binggrae",sans-serif;margin:0 0 6px}
 #catalogue .sub{color:var(--dim);margin:0 0 28px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:24px;max-width:1240px}
 .card{display:block;text-align:left;border:1px solid var(--line);background:#fffaf2;border-radius:14px;padding:12px 12px 16px}
 .card:hover{border-color:rgba(43,29,20,.45)}
 .card .im{aspect-ratio:1;border-radius:8px;overflow:hidden;background:#efe3cf;display:grid;place-items:center}
 .card .im canvas,.card .im img{max-width:100%;max-height:100%;display:block}
-.card b{display:block;font:700 19px/1.3 "Gowun Batang",serif;margin:12px 0 2px}
+.card b{display:block;font:700 19px/1.3 "Binggrae",sans-serif;margin:12px 0 2px}
 .card span{font-size:14px;color:var(--dim)}
 .card p{font-size:14px;line-height:1.6;margin:8px 0 0;color:var(--ink);opacity:.85}
 #catClose{position:fixed;top:14px;right:max(3vw,14px);z-index:11}
