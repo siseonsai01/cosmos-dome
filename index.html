@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>COSMOS DOME 온라인 미술관</title>
-<meta name="description" content="밤하늘 돔 아래 열두 점의 우주 작품을 걸어 둔 3D 온라인 미술관">
+<meta name="description" content="노을빛 돔 아래 열두 점의 우주 작품을 걸어 둔 3D 온라인 미술관">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /*
-VOICE   고요하고 경건한 밤의 미술관. 말은 적게, 빛은 작품에.
-IDEA    천체 투영관(플라네타리움) 돔: 관람객은 돔 한가운데 서고, 별 하늘 아래 둥근 벽에 작품이 걸린다.
-PICTURE 화면 전체가 3D 돔 전시실. 중앙의 빛나는 조형물, 둘레의 열두 작품.
-COLOUR  깊은 밤 #060816, 별빛 아이보리 #efe9dc, 일출 산호빛 #ff8a6b 한 가지 강조.
+VOICE   따뜻하고 환한 오후의 미술관. 말은 적게, 빛은 작품에.
+IDEA    천체 투영관 돔에 노을빛이 든 시간: 금빛 별자리 선이 그려진 하늘 아래 크림색 둥근 벽에 작품이 걸린다.
+PICTURE 화면 전체가 3D 돔 전시실. 중앙의 금빛 해 조형물, 둘레의 열두 작품.
+COLOUR  크림 #f6efe4, 짙은 갈색 글씨 #2b1d14, 테라코타 #c8572f 한 가지 강조.
 TYPE    로고 Cinzel, 작품 제목 Gowun Batang, 본문 Noto Sans KR.
 LAYOUT  전체 화면 캔버스 위에 얇은 상단 띠, 오른쪽 작품 설명 판, 아래 안내. 600px 아래에선 설명 판이 아래에서 올라온다.
 */
-:root{color-scheme:dark;--bg:#060816;--ink:#efe9dc;--dim:#a9a6b8;--line:rgba(239,233,220,.16);--glass:rgba(10,12,32,.72);--acc:#ff8a6b}
+:root{color-scheme:light;--bg:#f6efe4;--ink:#2b1d14;--dim:#7a6453;--line:rgba(43,29,20,.16);--glass:rgba(255,250,242,.84);--acc:#c8572f}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -28,16 +28,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .logo{font-family:Cinzel,serif;font-weight:700;letter-spacing:.08em}
 
 /* 상단 띠 */
-.top{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:12px;padding:14px max(3vw,14px);background:linear-gradient(var(--bg),rgba(6,8,22,0));z-index:5;flex-wrap:wrap}
+.top{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:12px;padding:14px max(3vw,14px);background:linear-gradient(rgba(246,239,228,.9),rgba(246,239,228,0));z-index:5;flex-wrap:wrap}
 .top .logo{font-size:20px;margin-right:auto}
 .top .logo small{font:400 13px "Noto Sans KR",sans-serif;letter-spacing:0;color:var(--dim);margin-left:10px}
 .btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:8px;font-size:15px}
-.btn:hover{border-color:rgba(239,233,220,.45)}
-.btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d0a}
-.btn.solid{background:var(--ink);color:#0b0c1c;border-color:var(--ink);font-weight:700}
+.btn:hover{border-color:rgba(43,29,20,.45)}
+.btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.solid{background:var(--ink);color:#fbf5ea;border-color:var(--ink);font-weight:700}
 
 /* 입장 화면 */
-#intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 120%,#24163f 0%,#0b0b24 45%,var(--bg) 75%);transition:opacity 1.2s}
+#intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 115%,#ffc999 0%,#fde3c4 40%,var(--bg) 75%);transition:opacity 1.2s}
 #intro.gone{opacity:0;pointer-events:none}
 #intro h1{font-size:clamp(44px,9vw,104px);line-height:1.05;margin:0;text-wrap:balance}
 #intro p{color:var(--dim);max-width:34em;margin:18px auto 30px;text-wrap:balance}
@@ -65,14 +65,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #label{position:fixed;z-index:4;pointer-events:none;font:700 16px "Gowun Batang",serif;background:var(--glass);border:1px solid var(--line);padding:6px 12px;border-radius:10px;opacity:0;transition:opacity .2s;white-space:nowrap}
 
 /* 작품 목록 */
-#catalogue{position:fixed;inset:0;z-index:10;background:rgba(6,8,22,.94);backdrop-filter:blur(10px);overflow-y:auto;padding:84px max(5vw,16px) 48px;display:none}
+#catalogue{position:fixed;inset:0;z-index:10;background:rgba(246,239,228,.97);backdrop-filter:blur(10px);overflow-y:auto;padding:84px max(5vw,16px) 48px;display:none}
 #catalogue.on{display:block}
 #catalogue h2{font:700 clamp(30px,4vw,44px)/1.1 "Gowun Batang",serif;margin:0 0 6px}
 #catalogue .sub{color:var(--dim);margin:0 0 28px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:24px;max-width:1240px}
-.card{display:block;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:14px;padding:12px 12px 16px}
-.card:hover{border-color:rgba(239,233,220,.45)}
-.card .im{aspect-ratio:1;border-radius:8px;overflow:hidden;background:#000;display:grid;place-items:center}
+.card{display:block;text-align:left;border:1px solid var(--line);background:#fffaf2;border-radius:14px;padding:12px 12px 16px}
+.card:hover{border-color:rgba(43,29,20,.45)}
+.card .im{aspect-ratio:1;border-radius:8px;overflow:hidden;background:#efe3cf;display:grid;place-items:center}
 .card .im canvas,.card .im img{max-width:100%;max-height:100%;display:block}
 .card b{display:block;font:700 19px/1.3 "Gowun Batang",serif;margin:12px 0 2px}
 .card span{font-size:14px;color:var(--dim)}
@@ -129,16 +129,17 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div>
     <div class="arc" aria-hidden="true">
       <svg viewBox="0 0 400 200">
-        <defs><radialGradient id="dg" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#3a2a6a"/><stop offset="1" stop-color="#0b0b24"/></radialGradient></defs>
-        <path d="M10 200 A190 190 0 0 1 390 200 Z" fill="url(#dg)" stroke="rgba(239,233,220,.5)"/>
-        <path d="M70 200 A130 130 0 0 1 330 200" fill="none" stroke="rgba(239,233,220,.18)"/>
-        <path d="M200 10 V200 M66 66 L200 200 M334 66 L200 200" stroke="rgba(239,233,220,.12)"/>
-        <g fill="#efe9dc"><circle cx="120" cy="90" r="2"/><circle cx="250" cy="60" r="2.6"/><circle cx="300" cy="130" r="1.6"/><circle cx="170" cy="140" r="1.4"/><circle cx="90" cy="160" r="1.8"/><circle cx="215" cy="110" r="1.2"/></g>
-        <circle cx="200" cy="175" r="16" fill="#ff8a6b"/>
+        <defs><radialGradient id="dg" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#ffd0a0"/><stop offset=".6" stop-color="#fdebd3"/><stop offset="1" stop-color="#f7efe4"/></radialGradient></defs>
+        <path d="M10 200 A190 190 0 0 1 390 200 Z" fill="url(#dg)" stroke="#b0813f"/>
+        <path d="M70 200 A130 130 0 0 1 330 200" fill="none" stroke="rgba(176,129,63,.45)"/>
+        <path d="M200 10 V200 M66 66 L200 200 M334 66 L200 200" stroke="rgba(176,129,63,.35)"/>
+        <g fill="#b0813f"><circle cx="120" cy="90" r="2.4"/><circle cx="250" cy="60" r="3"/><circle cx="300" cy="130" r="2"/><circle cx="170" cy="140" r="1.8"/><circle cx="90" cy="160" r="2.2"/><circle cx="215" cy="110" r="1.6"/></g>
+        <path d="M120 90 L170 140 L215 110 L250 60" fill="none" stroke="#b0813f" stroke-width="1"/>
+        <circle cx="200" cy="178" r="18" fill="#f0a24a"/><circle cx="200" cy="178" r="30" fill="#f0a24a" opacity=".25"/>
       </svg>
     </div>
     <h1 class="logo">COSMOS DOME</h1>
-    <p>밤하늘을 지붕으로 삼은 둥근 전시실에 우주를 그린 열두 작품이 걸려 있습니다. 가운데에 서서 천천히 둘러보세요.</p>
+    <p>노을빛이 드는 둥근 돔 전시실에 우주를 그린 열두 작품이 걸려 있습니다. 가운데에 서서 천천히 둘러보세요.</p>
     <div class="bar"><i id="barI"></i></div>
     <div id="status" role="status">전시실을 준비하고 있습니다</div>
     <button class="btn solid" id="enter" disabled>입장하기</button>

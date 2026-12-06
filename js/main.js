@@ -45,8 +45,8 @@ try {
 } catch { renderer = null; }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x060816);
-scene.fog = new THREE.Fog(0x060816, 14, 34);
+scene.background = new THREE.Color(0xf6e3cc);
+scene.fog = new THREE.Fog(0xf3e4d0, 16, 40);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
 const artMeshes = [];
 const pickables = [];
@@ -67,30 +67,37 @@ function domeMaterial() {
       void main(){
         vec3 d = rotY(normalize(vDir), uTime*0.006);
         float up = clamp(d.y,0.0,1.0);
-        vec3 col = mix(vec3(0.05,0.04,0.12), vec3(0.015,0.02,0.06), up);
-        // 은하수 띠
-        float band = exp(-pow(dot(d, normalize(vec3(0.35,0.55,0.75)))*3.2,2.0));
-        float neb = fbm(d*3.0+3.0);
-        col += band * (0.18*neb) * vec3(0.55,0.45,0.95);
-        col += pow(fbm(d*2.0+11.0),3.0) * vec3(0.55,0.12,0.32) * 0.5;
-        col += pow(fbm(d*2.5+27.0),3.0) * vec3(0.08,0.3,0.45) * 0.5;
-        // 별
-        for(int L=0; L<3; L++){
-          float sc = 90.0 + float(L)*80.0;
+        // 지평선 살구빛 → 크림 → 맑은 상아빛 하늘
+        vec3 col = mix(vec3(1.0,0.80,0.62), vec3(1.0,0.93,0.83), smoothstep(0.0,0.35,up));
+        col = mix(col, vec3(0.97,0.94,0.90), smoothstep(0.35,1.0,up));
+        // 느리게 흐르는 구름
+        float c = smoothstep(0.52,0.82,fbm(d*vec3(2.2,5.0,2.2)+vec3(uTime*0.015,0.0,0.0)));
+        col = mix(col, vec3(1.0,0.985,0.96), c*0.65*(1.0-up*0.5));
+        // 낮게 뜬 해
+        vec3 sd = normalize(vec3(0.62,0.16,-0.48));
+        float sdot = max(dot(normalize(vDir),sd),0.0);
+        col += vec3(1.0,0.72,0.40)*(pow(sdot,6.0)*0.22 + pow(sdot,400.0)*0.9);
+        // 천구의 금빛 경선·위선
+        float PI = 3.14159265;
+        float lat = asin(clamp(d.y,-1.0,1.0)), lon = atan(d.x,d.z);
+        float l1 = abs(fract(lon/(PI/6.0)+0.5)-0.5)*(PI/6.0)*cos(lat);
+        float l2 = abs(fract(lat/(PI/12.0)+0.5)-0.5)*(PI/12.0);
+        float grid = smoothstep(0.0035,0.0,l1)*smoothstep(0.97,0.7,up) + smoothstep(0.0025,0.0,l2)*step(0.06,up);
+        vec3 gold = vec3(0.74,0.52,0.26);
+        col = mix(col, gold, clamp(grid,0.0,1.0)*0.32);
+        // 금빛 별
+        for(int L=0; L<2; L++){
+          float sc = 70.0 + float(L)*60.0;
           vec3 cell = floor(d*sc); vec3 fp = fract(d*sc)-0.5;
           float r = h(cell+float(L)*7.1);
-          float thr = 0.985 - band*0.03;
-          if(r > thr){
+          if(r > 0.982 && up > 0.08){
             vec3 off = vec3(h(cell+1.3),h(cell+2.7),h(cell+4.1))-0.5;
             float dist = length(fp-off*0.6);
-            float tw = 0.65+0.35*sin(uTime*(1.0+r*3.0)+r*80.0);
-            float s = smoothstep(0.12,0.0,dist)*tw*(0.6+(r-thr)*30.0);
-            vec3 tint = mix(vec3(1.0,0.85,0.75), vec3(0.75,0.85,1.0), h(cell+9.0));
-            col += s*tint;
+            float tw = 0.75+0.25*sin(uTime*(1.0+r*3.0)+r*80.0);
+            float s = smoothstep(0.14,0.0,dist)*tw;
+            col = mix(col, gold*0.95, clamp(s,0.0,1.0)*0.85);
           }
         }
-        // 지평선 근처의 노을빛
-        col += vec3(0.35,0.12,0.12)*exp(-up*14.0)*0.6;
         gl_FragColor = vec4(col,1.0);
       }`,
   });
@@ -108,16 +115,16 @@ function floorTexture() {
   const s = 2048, c = document.createElement('canvas'); c.width = c.height = s;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, '#1d1838'); g.addColorStop(0.55, '#0e0d22'); g.addColorStop(1, '#07081a');
+  g.addColorStop(0, '#fbf1e2'); g.addColorStop(0.55, '#efdfc6'); g.addColorStop(1, '#e2cba9');
   x.fillStyle = g; x.fillRect(0, 0, s, s);
-  x.strokeStyle = 'rgba(239,233,220,0.10)'; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(120,80,45,0.16)'; x.lineWidth = 2;
   for (let r = 1; r <= 10; r++) { x.beginPath(); x.arc(s / 2, s / 2, (r / 10) * s * 0.49, 0, Math.PI * 2); x.stroke(); }
   for (let k = 0; k < 24; k++) {
     const a = (k / 24) * Math.PI * 2; x.beginPath();
     x.moveTo(s / 2 + Math.cos(a) * s * 0.1, s / 2 + Math.sin(a) * s * 0.1);
     x.lineTo(s / 2 + Math.cos(a) * s * 0.49, s / 2 + Math.sin(a) * s * 0.49); x.stroke();
   }
-  x.strokeStyle = 'rgba(255,138,107,0.5)'; x.lineWidth = 4;
+  x.strokeStyle = 'rgba(200,87,47,0.6)'; x.lineWidth = 5;
   x.beginPath(); x.arc(s / 2, s / 2, s * 0.098, 0, Math.PI * 2); x.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -136,25 +143,35 @@ function plaqueTexture(i) {
 }
 
 let dome, sculpture;
-const pool = radialTexture([[0, 'rgba(255,236,210,0.55)'], [0.5, 'rgba(255,190,160,0.12)'], [1, 'rgba(0,0,0,0)']]);
+const pool = radialTexture([[0, 'rgba(255,250,240,0.85)'], [0.5, 'rgba(255,236,210,0.3)'], [1, 'rgba(255,236,210,0)']]);
+const shade = radialTexture([[0, 'rgba(90,55,30,0.45)'], [0.55, 'rgba(90,55,30,0.12)'], [1, 'rgba(90,55,30,0)']]);
 
 function buildScene() {
   dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), domeMaterial());
   scene.add(dome);
 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(DOME_R, 96),
-    new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.55, metalness: 0.25 }));
+    new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.75, metalness: 0 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
 
-  scene.add(new THREE.HemisphereLight(0x8c86d6, 0x140f24, 0.9));
-  const key = new THREE.PointLight(0xffd7bf, 30, 20, 1.6); key.position.set(0, 3.4, 0); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xfff4e4, 0xd9c1a0, 1.9));
+  const sun = new THREE.DirectionalLight(0xffd9ad, 1.1); sun.position.set(6, 9, -5); scene.add(sun);
+  const key = new THREE.PointLight(0xffe2bf, 25, 20, 1.6); key.position.set(0, 3.4, 0); scene.add(key);
+
+  // 크림색 둥근 벽과 위쪽 금빛 띠
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(WALL_R + 0.22, WALL_R + 0.22, 4.4, 160, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xf5ebdc, roughness: 0.95, side: THREE.BackSide }));
+  wall.position.y = 2.2; scene.add(wall);
+  const cornice = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.18, 0.06, 8, 160),
+    new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.7 }));
+  cornice.rotation.x = Math.PI / 2; cornice.position.y = 4.4; scene.add(cornice);
 
   // 낮은 둥근 벽(받침 띠)
   const rail = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.6, 0.04, 8, 160),
-    new THREE.MeshStandardMaterial({ color: 0xff8a6b, emissive: 0xff8a6b, emissiveIntensity: 0.6 }));
+    new THREE.MeshStandardMaterial({ color: 0xc8572f, roughness: 0.6 }));
   rail.rotation.x = Math.PI / 2; rail.position.y = 0.02; scene.add(rail);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.4, metalness: 0.6 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.65 });
   ARTWORKS.forEach((a, i) => {
     const src = canvases[i];
     const H = 2.3, W = Math.min(3.2, H * (src.width / src.height));
@@ -175,13 +192,17 @@ function buildScene() {
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
     plaque.position.set(0, -h / 2 - 0.38, 0.01); g.add(plaque);
 
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, h * 1.9), new THREE.MeshBasicMaterial({
-      map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
-    halo.position.z = -0.12; g.add(halo);
+    // 벽에 비친 조명(위)과 액자 그림자(아래)
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.2, h * 2.0), new THREE.MeshBasicMaterial({
+      map: pool, transparent: true, depthWrite: false, opacity: 0.9 }));
+    halo.position.set(0, 0.25, -0.13); g.add(halo);
+    const drop = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.25, h * 1.25), new THREE.MeshBasicMaterial({
+      map: shade, transparent: true, depthWrite: false, opacity: 0.7 }));
+    drop.position.set(0.06, -0.1, -0.11); g.add(drop);
 
     scene.add(g);
     const light = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({
-      map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+      map: pool, transparent: true, depthWrite: false, opacity: 0.55 }));
     light.rotation.x = -Math.PI / 2;
     light.position.set(Math.sin(th) * (WALL_R - 0.9), 0.015, -Math.cos(th) * (WALL_R - 0.9));
     scene.add(light);
@@ -194,17 +215,17 @@ function buildScene() {
   // 가운데 조형물: 받침, 빛나는 구, 도는 고리 셋
   sculpture = new THREE.Group();
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.7, 48),
-    new THREE.MeshStandardMaterial({ color: 0x1b1832, roughness: 0.35, metalness: 0.5 }));
+    new THREE.MeshStandardMaterial({ color: 0xf8f2e9, roughness: 0.45, metalness: 0 }));
   plinth.position.y = 0.35; sculpture.add(plinth);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 24), new THREE.MeshBasicMaterial({ color: 0xffb89a }));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 24), new THREE.MeshBasicMaterial({ color: 0xffb54d }));
   core.position.y = 1.75; sculpture.add(core);
-  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, 'rgba(255,190,150,0.9)'], [0.35, 'rgba(255,138,107,0.25)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false }));
+  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, 'rgba(255,200,120,0.9)'], [0.4, 'rgba(255,170,80,0.3)'], [1, 'rgba(255,170,80,0)']]), depthWrite: false }));
   corona.scale.set(2.6, 2.6, 1); corona.position.y = 1.75; sculpture.add(corona);
-  const ringMat = new THREE.MeshStandardMaterial({ color: 0xefe9dc, roughness: 0.3, metalness: 0.9 });
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xb8863f, roughness: 0.3, metalness: 0.85 });
   sculpture.userData.rings = [0.75, 0.98, 1.2].map((r, k) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012 + k * 0.004, 8, 120), ringMat);
     ring.position.y = 1.75; ring.rotation.set(Math.PI / 2 + k * 0.5, k * 0.7, 0);
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.05 + k * 0.012, 16, 8), new THREE.MeshBasicMaterial({ color: [0x9ad1ff, 0xefe9dc, 0xff8a6b][k] }));
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.05 + k * 0.012, 16, 8), new THREE.MeshBasicMaterial({ color: [0x6fa8d6, 0xc8572f, 0x7d9a5a][k] }));
     moon.position.x = r; ring.add(moon);
     sculpture.add(ring); return ring;
   });
@@ -385,6 +406,7 @@ function frame(now) {
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
   buildScene(); resize(); addEventListener('resize', resize);
   bindInput();
   requestAnimationFrame(frame);

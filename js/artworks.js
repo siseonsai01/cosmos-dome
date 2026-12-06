@@ -66,20 +66,20 @@ export const ARTWORKS = [
     desc: '여섯 행성이 각자의 타원을 그리며 같은 해를 돕니다. 서로 다른 길을 걸어도 한 중심을 공유한다는 이야기입니다.',
     w: 1280, h: 1024,
     paint(ctx, w, h, rnd) {
-      ground(ctx, w, h, '#101633', '#070a1c');
-      stars(ctx, w, h, rnd, 500, 1.2);
+      ground(ctx, w, h, '#f8efdf', '#efdcc0');
+      for (let i = 0; i < 260; i++) { ctx.fillStyle = 'rgba(120,80,40,0.35)'; ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, rnd() * 1.6 + 0.4, 0, TAU); ctx.fill(); }
       const cx = w / 2, cy = h / 2;
-      glow(ctx, cx, cy, 260, '#ffb35c', 0.5);
-      glow(ctx, cx, cy, 70, '#fff3d6', 1);
-      const pc = ['#9ad1ff', '#ff8f70', '#c8f07a', '#e7b5ff', '#ffd36b', '#7cf0e1'];
+      glow(ctx, cx, cy, 260, '#ffb04a', 0.45);
+      glow(ctx, cx, cy, 70, '#ff9a2e', 1);
+      const pc = ['#3f7fb8', '#c8572f', '#6f9a3c', '#8a5bb0', '#d89a1c', '#2f9a8c'];
       for (let i = 0; i < 6; i++) {
         const a = 140 + i * 72, b = a * (0.55 + rnd() * 0.08), rot = -0.25 + i * 0.04;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-        ctx.strokeStyle = 'rgba(239,233,220,0.35)'; ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(70,45,25,0.45)'; ctx.lineWidth = 1.6;
         ctx.setLineDash(i % 2 ? [6, 10] : []);
         ctx.beginPath(); ctx.ellipse(0, 0, a, b, 0, 0, TAU); ctx.stroke();
         const t = rnd() * TAU, px = Math.cos(t) * a, py = Math.sin(t) * b;
-        glow(ctx, px, py, 40, pc[i], 0.5);
+        glow(ctx, px, py, 34, pc[i], 0.25);
         ctx.setLineDash([]); ctx.fillStyle = pc[i];
         ctx.beginPath(); ctx.arc(px, py, 9 + i * 2.5, 0, TAU); ctx.fill();
         ctx.restore();
@@ -138,19 +138,19 @@ export const ARTWORKS = [
     desc: '옛 천문도의 좌표선 위에 이름 없는 별자리 일곱 개를 새로 이었습니다. 보는 사람마다 다른 모양을 찾게 됩니다.',
     w: 1024, h: 1280,
     paint(ctx, w, h, rnd) {
-      ground(ctx, w, h, '#132449', '#0a1530');
-      ctx.strokeStyle = 'rgba(239,233,220,0.18)'; ctx.lineWidth = 1;
+      ground(ctx, w, h, '#f3e3c4', '#e6cfa6');
+      ctx.strokeStyle = 'rgba(110,70,35,0.22)'; ctx.lineWidth = 1;
       const cx = w / 2, cy = h / 2;
       for (let r = 120; r < 900; r += 120) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); }
       for (let a = 0; a < 12; a++) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a / 12 * TAU) * 900, cy + Math.sin(a / 12 * TAU) * 900); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(239,233,220,0.6)'; ctx.lineWidth = 2;
-      stars(ctx, w, h, rnd, 300, 1.2);
+      ctx.strokeStyle = 'rgba(160,70,35,0.7)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 300; i++) { ctx.fillStyle = 'rgba(90,55,25,0.45)'; ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, rnd() * 1.8 + 0.4, 0, TAU); ctx.fill(); }
       for (let c = 0; c < 7; c++) {
         let x = 120 + rnd() * (w - 240), y = 140 + rnd() * (h - 280);
         const pts = [[x, y]];
         for (let k = 0; k < 4 + (rnd() * 3 | 0); k++) { x += (rnd() - 0.5) * 220; y += (rnd() - 0.5) * 220; pts.push([x, y]); }
         ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.stroke();
-        pts.forEach(([px, py]) => { glow(ctx, px, py, 22, '#ffe9b8', 0.7); ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(px, py, 4 + rnd() * 4, 0, TAU); ctx.fill(); });
+        pts.forEach(([px, py]) => { glow(ctx, px, py, 22, '#e0a040', 0.5); ctx.fillStyle = '#8a3c1c'; ctx.beginPath(); ctx.arc(px, py, 4 + rnd() * 4, 0, TAU); ctx.fill(); });
       }
     },
   },
@@ -234,23 +234,22 @@ export const ARTWORKS = [
     desc: '그믐에서 보름을 지나 다시 그믐까지, 한 달 동안 달이 보여 주는 여덟 얼굴을 한 장에 나란히 놓았습니다.',
     w: 1280, h: 768,
     paint(ctx, w, h, rnd) {
-      ground(ctx, w, h, '#111326', '#08091a');
-      stars(ctx, w, h, rnd, 250, 1);
+      ground(ctx, w, h, '#f6ead6', '#ecd8ba');
       const r = 62;
       for (let i = 0; i < 8; i++) {
         const cx = 110 + (i % 4) * 353, cy = i < 4 ? h * 0.3 : h * 0.72;
         const p = i / 8;
-        ctx.fillStyle = '#1b1c2e'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#3a3148'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
         ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
         const lit = Math.cos(p * TAU); // 1 = 그믐, -1 = 보름
-        ctx.fillStyle = '#efe6cf';
+        ctx.fillStyle = '#fff6e2';
         ctx.beginPath();
         if (p <= 0.5) { ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2); ctx.ellipse(cx, cy, Math.abs(lit) * r, r, 0, Math.PI / 2, -Math.PI / 2, lit < 0); }
         else { ctx.arc(cx, cy, r, Math.PI / 2, -Math.PI / 2); ctx.ellipse(cx, cy, Math.abs(lit) * r, r, 0, -Math.PI / 2, Math.PI / 2, lit < 0); }
         ctx.fill();
         for (let k = 0; k < 9; k++) { ctx.fillStyle = 'rgba(120,110,100,0.25)'; ctx.beginPath(); ctx.arc(cx + (rnd() - 0.5) * r * 1.4, cy + (rnd() - 0.5) * r * 1.4, 4 + rnd() * 10, 0, TAU); ctx.fill(); }
         ctx.restore();
-        glow(ctx, cx, cy, r * 1.8, '#efe6cf', 0.06 + (1 - lit) * 0.05);
+        glow(ctx, cx, cy, r * 1.8, '#e0a040', 0.08 + (1 - lit) * 0.06);
       }
     },
   },
