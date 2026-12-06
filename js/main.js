@@ -10,7 +10,7 @@ const metaOf = (a) => [a.artist, a.year, a.medium, a.size].filter(Boolean).join(
 const WALL_R = 9;          // 작품이 걸리는 둥근 벽 반지름
 const DOME_R = 18;         // 돔 반지름
 const EYE = 1.6;           // 눈높이
-const ART_Y = 2.3;        // 작품 중심 높이
+const ART_Y = 2.2;        // 작품 중심 높이
 
 // ---------- 작품 그림 준비 (목록과 3D가 같이 씀) ----------
 const canvases = [];
@@ -181,6 +181,80 @@ let dome, sculpture;
 const pool = radialTexture([[0, 'rgba(255,250,240,0.85)'], [0.5, 'rgba(255,236,210,0.3)'], [1, 'rgba(255,236,210,0)']]);
 const shade = radialTexture([[0, 'rgba(90,55,30,0.45)'], [0.55, 'rgba(90,55,30,0.12)'], [1, 'rgba(90,55,30,0)']]);
 
+// ---------- 르네상스 액자 ----------
+// 피렌체식 카세타 액자: 금박 몰딩 + 무늬를 새긴 넓은 띠 + 구슬 줄 + 모서리 장미꽃 + 꼭대기 조개 장식
+const FW = 0.32;           // 액자 폭
+function friezeTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#6b2a1c'; x.fillRect(0, 0, 256, 256);              // 붉은 볼(금박 밑칠)
+  x.strokeStyle = '#d9ad5c'; x.fillStyle = '#d9ad5c'; x.lineWidth = 7;
+  // 덩굴 소용돌이(아라베스크)
+  for (const [cx, cy, f] of [[64, 64, 1], [192, 192, 1], [192, 64, -1], [64, 192, -1]]) {
+    x.beginPath(); for (let t = 0; t < 9.5; t += 0.1) { const r = 6 + t * 5.2; x.lineTo(cx + Math.cos(t * f) * r, cy + Math.sin(t * f) * r); } x.stroke();
+  }
+  x.lineWidth = 4; x.beginPath(); x.moveTo(0, 128); x.bezierCurveTo(64, 70, 192, 186, 256, 128); x.stroke();
+  for (let i = 0; i < 140; i++) { x.beginPath(); x.arc((i * 73) % 256, (i * 151) % 256, 2.2, 0, Math.PI * 2); x.fill(); } // 펀칭 점
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.2, 3.2);
+  t.anisotropy = 8; return t;
+}
+function renaissanceFrameMaterials() {
+  return {
+    gold: new THREE.MeshStandardMaterial({ color: 0xd8a94e, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.6 }),
+    deep: new THREE.MeshStandardMaterial({ color: 0x9c7430, roughness: 0.4, metalness: 0.85 }),
+    frieze: new THREE.MeshStandardMaterial({ map: friezeTexture(), roughness: 0.45, metalness: 0.55 }),
+  };
+}
+function rectRing(ow, oh, iw, ih) {
+  const sh = new THREE.Shape(); sh.moveTo(-ow, -oh); sh.lineTo(ow, -oh); sh.lineTo(ow, oh); sh.lineTo(-ow, oh); sh.closePath();
+  const ho = new THREE.Path(); ho.moveTo(-iw, -ih); ho.lineTo(-iw, ih); ho.lineTo(iw, ih); ho.lineTo(iw, -ih); ho.closePath();
+  sh.holes.push(ho); return sh;
+}
+function renaissanceFrame(W, h, M) {
+  const g = new THREE.Group(), hw = W / 2, hh = h / 2;
+  const ring = (o, i, depth, bevel, mat, z) => {
+    const geo = new THREE.ExtrudeGeometry(rectRing(hw + o, hh + o, hw + i, hh + i), { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 });
+    const m = new THREE.Mesh(geo, mat); m.position.z = z; g.add(m);
+  };
+  ring(FW - 0.02, FW - 0.08, 0.1, 0.025, M.gold, -0.06);      // 바깥 굵은 몰딩
+  ring(FW - 0.075, 0.085, 0.02, 0, M.frieze, -0.03);         // 무늬 띠(카세타)
+  ring(0.09, 0.035, 0.08, 0.022, M.gold, -0.05);             // 안쪽 몰딩
+  ring(0.035, 0.0, 0.02, 0.008, M.deep, -0.03);              // 그림 둘레 가는 금 띠
+  // 바깥 몰딩 안쪽 구슬 줄
+  const bead = new THREE.SphereGeometry(0.017, 8, 6);
+  const bo = FW - 0.095, pts = [];
+  const along = (x0, y0, x1, y1) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.05); for (let k = 0; k < n; k++) pts.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); };
+  along(-hw - bo, -hh - bo, hw + bo, -hh - bo); along(hw + bo, -hh - bo, hw + bo, hh + bo); along(hw + bo, hh + bo, -hw - bo, hh + bo); along(-hw - bo, hh + bo, -hw - bo, -hh - bo);
+  const beads = new THREE.InstancedMesh(bead, M.gold, pts.length), mx = new THREE.Matrix4();
+  pts.forEach(([x, y], k) => { mx.makeTranslation(x, y, 0.02); beads.setMatrixAt(k, mx); }); g.add(beads);
+  // 모서리와 변 가운데 장미꽃 장식
+  const fc = (FW + 0.085) / 2 - 0.0;
+  const petal = new THREE.SphereGeometry(0.045, 10, 8);
+  const rosette = (x, y, s) => {
+    const r = new THREE.Group();
+    for (let k = 0; k < 8; k++) { const p = new THREE.Mesh(petal, M.gold); const a = k * Math.PI / 4; p.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0); p.scale.set(1, 0.55, 0.45); p.rotation.z = a; r.add(p); }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), M.deep); core.position.z = 0.02; r.add(core);
+    r.position.set(x, y, 0.01); r.scale.setScalar(s); g.add(r);
+  };
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) rosette(sx * (hw + fc), sy * (hh + fc), 1.15);
+  rosette(0, -(hh + fc), 0.9); rosette(-(hw + fc), 0, 0.9); rosette(hw + fc, 0, 0.9);
+  // 꼭대기 조개 장식과 양쪽 소용돌이
+  const crest = new THREE.Group();
+  for (let k = -4; k <= 4; k++) {
+    const rib = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 10), M.gold);
+    const a = k * 0.22; rib.position.set(Math.sin(a) * 0.15, Math.cos(a) * 0.15, 0); rib.rotation.z = -a; crest.add(rib);
+  }
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), M.deep); boss.position.y = 0.02; crest.add(boss);
+  for (const sx of [-1, 1]) {
+    const vol = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.028, 8, 24, Math.PI * 1.5), M.gold);
+    vol.position.set(sx * 0.42, 0.02, 0); vol.rotation.z = sx > 0 ? Math.PI : -Math.PI / 2; crest.add(vol);
+    const leaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.22, 4, 8), M.gold);
+    leaf.position.set(sx * 0.25, -0.02, 0); leaf.rotation.z = sx * 1.35; crest.add(leaf);
+  }
+  crest.position.set(0, hh + FW - 0.03, 0.03); g.add(crest);
+  return g;
+}
+
 function buildScene() {
   dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), domeMaterial());
   scene.add(dome);
@@ -208,10 +282,10 @@ function buildScene() {
     new THREE.MeshStandardMaterial({ color: 0xc8572f, roughness: 0.6 }));
   rail.rotation.x = Math.PI / 2; rail.position.y = 0.02; scene.add(rail);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.65 });
+  const frameMats = renaissanceFrameMaterials();
   ARTWORKS.forEach((a, i) => {
     const src = canvases[i];
-    const H = 3.3, W = Math.min(4.6, H * (src.width / src.height));
+    const H = 3.1, W = Math.min(4.4, H * (src.width / src.height));
     const h = W / (src.width / src.height);
     const g = new THREE.Group();
     const th = (i / N) * Math.PI * 2;
@@ -219,8 +293,10 @@ function buildScene() {
     g.position.set(Math.sin(th) * AR, ART_Y, -Math.cos(th) * AR);
     g.lookAt(0, ART_Y, 0);
 
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, h + 0.16, 0.08), frameMat);
-    frame.position.z = -0.05; g.add(frame);
+    g.add(renaissanceFrame(W, h, frameMats));
+    // 액자 전체를 누를 수 있게 하는 보이지 않는 판
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * FW, h + 2 * FW + 0.3), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    frame.position.set(0, 0.15, 0.2); g.add(frame);
 
     const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -228,13 +304,13 @@ function buildScene() {
     art.userData.index = i; g.add(art);
 
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
-    plaque.position.set(W / 2 - 0.28, -h / 2 - 0.17, 0.01); g.add(plaque);
+    plaque.position.set(W / 2 + FW - 0.28, -h / 2 - FW - 0.13, 0.01); g.add(plaque);
 
     // 벽에 비친 조명(위)과 액자 그림자(아래)
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.2, h * 2.0), new THREE.MeshBasicMaterial({
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry((W + 2 * FW) * 2.0, (h + 2 * FW) * 1.9), new THREE.MeshBasicMaterial({
       map: pool, transparent: true, depthWrite: false, opacity: 0.9 }));
     halo.position.set(0, 0.25, -0.13); g.add(halo);
-    const drop = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.25, h * 1.25), new THREE.MeshBasicMaterial({
+    const drop = new THREE.Mesh(new THREE.PlaneGeometry((W + 2 * FW) * 1.2, (h + 2 * FW) * 1.2), new THREE.MeshBasicMaterial({
       map: shade, transparent: true, depthWrite: false, opacity: 0.7 }));
     drop.position.set(0.06, -0.1, -0.11); g.add(drop);
 
@@ -245,7 +321,7 @@ function buildScene() {
     light.position.set(Math.sin(th) * (WALL_R - 0.9), 0.015, -Math.cos(th) * (WALL_R - 0.9));
     scene.add(light);
 
-    artMeshes.push({ group: g, art, th, w: W, h });
+    artMeshes.push({ group: g, art, th, w: W + 2 * FW, h: h + 2 * FW + 0.3 });
     pickables.push(art, frame);
     frame.userData.index = i;
   });
@@ -437,8 +513,8 @@ function focusArt(i) {
   focused = i;
   const m = artMeshes[i];
   const target = m.group.position.clone();
-  // 왼쪽 아래 작은 설명 판에 그림이 덜 가리도록 살짝 아래를 봄
-  target.y -= 0.3;
+  // 꼭대기 조개 장식까지 보이도록 액자 전체의 가운데를 봄
+  target.y += 0.06;
   // 그림이 화면의 대부분을 채우는 거리
   const vh = 2 * Math.tan((55 / 2) * Math.PI / 180);
   const dist = Math.max(2.2, m.h / (0.8 * vh), m.w / (0.88 * vh * camera.aspect));
