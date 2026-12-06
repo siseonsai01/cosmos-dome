@@ -39,6 +39,7 @@ function ground(ctx, w, h, top, bottom) {
 export const ARTWORKS = [
   {
     title: '순백의 눈빛',
+    artist: '장채원',
     year: 2027,
     medium: '3D 프린팅, 폴리에스테르(폐웨딩드레스)',
     size: '77 × 77 cm',
