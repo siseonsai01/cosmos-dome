@@ -70,6 +70,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vImg{display:block;max-width:96vw;max-height:calc(100vh - 64px);cursor:zoom-in;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #viewer.full #vScroll{display:block}
 #viewer.full #vImg{max-width:none;max-height:none;margin:0 auto;cursor:zoom-out}
+#vVid{display:block;max-width:96vw;max-height:calc(100vh - 64px);box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #vCap{color:#efe9dc;font-size:12px;text-align:center;margin:0;padding:10px 60px 14px}
 #vClose{position:absolute;top:10px;right:10px;z-index:1;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px}
 #panel .desc{margin:2px 10px 8px 0;font-size:12.5px;line-height:1.55;max-width:420px}
@@ -120,6 +121,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <header class="top" id="top" hidden>
   <div class="logo">지음업싸이클링 온라인전시관</div>
+  <button class="btn" id="ovBtn" aria-pressed="false">전시실 전체</button>
   <button class="btn" id="tour" aria-pressed="false">자동 관람</button>
   <button class="btn" id="catBtn">작품 목록</button>
 </header>
@@ -141,11 +143,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <div id="viewer" role="dialog" aria-modal="true" aria-label="작품 크게 보기" hidden>
   <button id="vClose" aria-label="크게 보기 닫기">×</button>
-  <div id="vScroll"><img id="vImg" alt=""></div>
+  <div id="vScroll"><img id="vImg" alt=""><video id="vVid" muted loop playsinline controls hidden></video></div>
   <p id="vCap">누르면 원본 크기 · 다시 누르면 화면에 맞춤</p>
 </div>
 
-<div id="hint" class="off">끌어서 둘러보기 · 작품에 커서를 올리면 큐레이터가 설명합니다</div>
+<div id="hint" class="off">끌어서 돌려 보기 · 작품을 누르면 가까이 갑니다 · 커서를 올리면 큐레이터가 설명합니다</div>
 <div id="curator" role="status" aria-live="polite">
   <span class="av" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="#c8572f"/><path d="M3.5 22c.8-5 4.2-7.6 8.5-7.6s7.7 2.6 8.5 7.6z" fill="#2b1d14"/><path d="M12 14.4l-1.6 2.4 1.6 3.4 1.6-3.4z" fill="#f6efe4"/></svg></span>
   <span><span class="who">큐레이터</span><span class="ttl" id="cTitle"></span><span class="say" id="cSay"></span></span>

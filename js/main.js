@@ -59,11 +59,13 @@ const CHANDELIER = -2, SOFA = -3;
 // 작품마다 artworks.js 의 curator 글을, 없으면 설명(desc)의 첫 문장을 들려줍니다.
 const CURATOR_SPACE = { title: '크리스탈 샹들리에', say: '돔 한가운데의 샹들리에는 노을빛을 작품 쪽으로 흩어 주는 조명입니다. 천천히 돌면서 반짝이니, 작품 사이를 걸을 때 빛이 바뀌는 것도 느껴 보세요.' };
 const CURATOR_SOFA = { title: '르네상스풍 소파', say: '금박을 입힌 조각 틀과 붉은 벨벳, 둥글게 말린 팔걸이는 르네상스 귀족의 응접실에서 가져온 모양입니다. 잠시 앉아 쉬어 가듯, 이 자리에서 둘레의 작품들을 천천히 바라보세요.' };
+const CURATOR_POSTER = { title: '전시 포스터 · 다시 짜는 야생', say: '이번 전시 "다시 짜는 야생 – 장채원 작가전"의 포스터입니다. 폐섬유와 3D 프린팅, 미디어가 만나 다시 짜인 표범이 빛결 속에서 살아납니다. 누르시면 크게 보실 수 있어요.' };
 const GREETING = { title: '어서 오세요', say: '저는 이 전시의 큐레이터입니다. 작품 위에 커서를 올리시면 제가 곁에서 이야기를 들려 드릴게요.' };
 let curKey = null, curTimer = 0;
 function curatorNote(i) {
   if (i === CHANDELIER) return CURATOR_SPACE;
   if (i === SOFA) return CURATOR_SOFA;
+  if (i === POSTER) return CURATOR_POSTER;
   const a = ARTWORKS[i];
   return { title: a.title, say: a.curator || (a.desc.match(/^.+?[.!?。](\s|$)/) || [a.desc])[0] };
 }
@@ -177,7 +179,7 @@ function plaqueTexture(i) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-let dome, sculpture;
+let dome, sculpture, corniceRef;
 const pool = radialTexture([[0, 'rgba(255,250,240,0.85)'], [0.5, 'rgba(255,236,210,0.3)'], [1, 'rgba(255,236,210,0)']]);
 const shade = radialTexture([[0, 'rgba(90,55,30,0.45)'], [0.55, 'rgba(90,55,30,0.12)'], [1, 'rgba(90,55,30,0)']]);
 
@@ -255,6 +257,73 @@ function renaissanceFrame(W, h, M) {
   return g;
 }
 
+// ---------- 살아 움직이는 그림 ----------
+// 그림 위로 빛 한 줄기가 천천히 지나가고, 밝은 반짝이가 깜빡이며, glints 자리(눈)가 은은히 빛납니다.
+const artTime = { value: 0 };
+function livingArtMaterial(tex, a, i) {
+  const m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  const g = a.glints || [];
+  const eyes = new THREE.Vector4(g[0] ? g[0][0] : -9, g[0] ? 1 - g[0][1] : -9, g[1] ? g[1][0] : -9, g[1] ? 1 - g[1][1] : -9);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uTime: artTime, uSeed: { value: i * 0.37 }, uEyes: { value: eyes }, uAspect: { value: tex.image.width / tex.image.height } });
+    sh.fragmentShader = 'uniform float uTime, uSeed, uAspect; uniform vec4 uEyes;\nfloat hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec2 uv = vMapUv;
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        // 대각선으로 지나가는 빛줄기 (약 7초마다)
+        float ph = fract(uTime / 7.0 + uSeed);
+        float d = (uv.x + 1.0 - uv.y) * 0.5 - (ph * 1.8 - 0.4);
+        diffuseColor.rgb += exp(-d * d * 160.0) * (0.12 + 0.35 * lum) * vec3(1.0, 0.95, 0.85);
+        // 밝은 곳의 반짝이
+        vec2 gp = uv * vec2(110.0 * uAspect, 110.0);
+        vec2 id = floor(gp), f = fract(gp) - 0.5;
+        float hh = hash21(id + uSeed * 31.0);
+        float tw = pow(max(0.0, sin(uTime * (1.2 + hh * 2.4) + hh * 60.0)), 30.0);
+        float star = (smoothstep(0.22, 0.0, length(f)) + 0.6 * smoothstep(0.06, 0.0, abs(f.x)) * smoothstep(0.45, 0.0, abs(f.y)) + 0.6 * smoothstep(0.06, 0.0, abs(f.y)) * smoothstep(0.45, 0.0, abs(f.x)));
+        diffuseColor.rgb += star * step(0.8, hh) * tw * smoothstep(0.5, 0.85, lum) * 0.9;
+        // 눈빛: 보랏빛이 숨 쉬듯 밝아졌다 어두워짐
+        float pulse = 0.5 + 0.5 * sin(uTime * 1.4);
+        vec2 sc = vec2(uAspect, 1.0);
+        float e = smoothstep(0.05, 0.0, length((uv - uEyes.xy) * sc)) + smoothstep(0.05, 0.0, length((uv - uEyes.zw) * sc));
+        diffuseColor.rgb += e * vec3(0.55, 0.32, 0.95) * (0.12 + 0.4 * pulse);
+        float core = smoothstep(0.012, 0.0, length((uv - uEyes.xy - vec2(-0.006, 0.006)) * sc)) + smoothstep(0.012, 0.0, length((uv - uEyes.zw - vec2(-0.006, 0.006)) * sc));
+        diffuseColor.rgb += core * pulse * 0.9;
+      }`);
+  };
+  return m;
+}
+
+// ---------- 포스터 영상: 금박 이젤 위 ----------
+const POSTER = -4;
+const posterVideo = Object.assign(document.createElement('video'), { src: 'works/poster.mp4', muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous' });
+posterVideo.setAttribute('muted', ''); posterVideo.setAttribute('playsinline', '');
+function buildPoster(frameMats) {
+  const g = new THREE.Group();
+  const th = -Math.PI / N, R = WALL_R - 1.4;   // 첫 작품과 마지막 작품 사이
+  g.position.set(Math.sin(th) * R, 0, -Math.cos(th) * R);
+  g.lookAt(0, 0, 0);
+  const h = 2.4, w = h * 9 / 16, S = 0.55;
+  // 이젤: 금박 다리 셋과 받침대
+  const wood = frameMats.gold;
+  const legGeo = new THREE.CylinderGeometry(0.035, 0.05, 3.9, 10);
+  for (const sx of [-1, 1]) { const l = new THREE.Mesh(legGeo, wood); l.position.set(sx * 0.62, 1.9, 0.05); l.rotation.set(-0.08, 0, sx * -0.12); g.add(l); }
+  const back = new THREE.Mesh(legGeo, wood); back.position.set(0, 1.75, -0.55); back.rotation.x = 0.3; g.add(back);
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.07, 0.2), wood); ledge.position.set(0, 0.55, 0.18); g.add(ledge);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), wood); top.position.set(0, 3.78, -0.08); g.add(top);
+  // 액자 + 영상
+  const board = new THREE.Group(); board.position.set(0, 0.6 + h / 2 + 0.12, 0.24); board.rotation.x = -0.08; g.add(board);
+  const fr = renaissanceFrame(w / S, h / S, frameMats); fr.scale.setScalar(S); board.add(fr);
+  const vtex = new THREE.VideoTexture(posterVideo); vtex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: vtex, toneMapped: false }));
+  screen.position.z = 0.01; board.add(screen);
+  const zone = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, h + 0.6, 0.6), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  zone.position.copy(board.position); zone.userData.index = POSTER; g.add(zone); pickables.push(zone);
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, opacity: 0.45 }));
+  light.rotation.x = -Math.PI / 2; light.position.set(0, 0.015, 0.4); g.add(light);
+  scene.add(g);
+}
+
 function buildScene() {
   dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), domeMaterial());
   scene.add(dome);
@@ -275,7 +344,7 @@ function buildScene() {
   wall.position.y = 2.2; scene.add(wall);
   const cornice = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.18, 0.06, 8, 160),
     new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.7 }));
-  cornice.rotation.x = Math.PI / 2; cornice.position.y = 4.4; scene.add(cornice);
+  cornice.rotation.x = Math.PI / 2; cornice.position.y = 4.4; scene.add(cornice); corniceRef = cornice;
 
   // 낮은 둥근 벽(받침 띠)
   const rail = new THREE.Mesh(new THREE.TorusGeometry(WALL_R + 0.6, 0.04, 8, 160),
@@ -300,7 +369,7 @@ function buildScene() {
 
     const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(W, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(W, h), livingArtMaterial(tex, a, i));
     art.userData.index = i; g.add(art);
 
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
@@ -328,6 +397,7 @@ function buildScene() {
 
   buildChandelier();
   buildSofas();
+  buildPoster(frameMats);
 }
 
 // 가운데 크리스탈 샹들리에: 놋쇠 고리 세 단, 촛불 전구, 줄줄이 매달린 수정, 아래로 모이는 수정 폭포
@@ -494,6 +564,19 @@ function buildSofas() {
 // ---------- 시점 움직임 ----------
 const view = { yaw: -0.6, pitch: 0.26, fov: 62 };
 const BACK = 6.6;          // 가운데에서 물러선 거리
+// 전시실 전체 보기: 벽 바깥 높은 곳에서 돔 안을 내려다봄 (가까운 쪽 벽은 비쳐 보이지 않음)
+let overview = false, idleSpin = true;
+const OV = { dist: 14.5, height: 5.2 };
+const overPos = (yaw) => new THREE.Vector3(-Math.sin(yaw) * OV.dist, OV.height, Math.cos(yaw) * OV.dist);
+const OV_LOOK = new THREE.Vector3(0, 1.9, 0);
+function setOverview(on, dur = 1800) {
+  overview = on;
+  $('ovBtn').setAttribute('aria-pressed', String(on));
+  $('ovBtn').textContent = on ? '걸어서 보기' : '전시실 전체';
+  if (focused >= 0) { focused = -1; $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden', 'true'); }
+  if (on) { idleSpin = true; moveTo(overPos(view.yaw), OV_LOOK.clone(), dur); }
+  else { view.pitch = 0.26; const pos = freePos(view.yaw); moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), dur); }
+}
 const freePos = (yaw) => new THREE.Vector3(-Math.sin(yaw) * BACK, EYE, Math.cos(yaw) * BACK);
 const cam = { pos: freePos(-0.6), look: new THREE.Vector3(0, EYE, -1) };
 let tween = null;        // { from:{pos,look}, to:{pos,look}, t0, dur }
@@ -539,19 +622,28 @@ function openViewer(i) {
   if (tourOn) setTour(false);
   const a = ARTWORKS[i];
   $('vImg').src = a.image || canvases[i].toDataURL('image/png');
-  $('vImg').alt = a.title;
+  $('vImg').alt = a.title; $('vImg').hidden = false; $('vVid').hidden = true; $('vVid').pause();
+  $('vCap').textContent = '누르면 원본 크기 · 다시 누르면 화면에 맞춤';
   $('viewer').classList.remove('full');
   $('viewer').hidden = false; $('vClose').focus();
 }
-function closeViewer() { $('viewer').hidden = true; (focused >= 0 ? $('zoom') : document.body).focus(); }
+function openPoster() {
+  if (tourOn) setTour(false);
+  $('vImg').hidden = true; const v = $('vVid'); v.hidden = false;
+  if (!v.src) v.src = 'works/poster.mp4';
+  v.currentTime = 0; v.play().catch(() => {});
+  $('vCap').textContent = '다시 짜는 야생 · 장채원 작가전 포스터';
+  $('viewer').classList.remove('full'); $('viewer').hidden = false; $('vClose').focus();
+}
+function closeViewer() { $('vVid').pause(); $('viewer').hidden = true; (focused >= 0 ? $('zoom') : document.body).focus(); }
 
 function unfocus() {
   if (focused < 0) return;
   focused = -1;
   if (curKey !== null && curKey !== 'greet') hideCurator();
   view.pitch = 0.26;
-  const pos = freePos(view.yaw);
-  moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
+  const pos = overview ? overPos(view.yaw) : freePos(view.yaw);
+  moveTo(pos, overview ? OV_LOOK.clone() : pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
   $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden', 'true');
   if (location.hash.startsWith('#work-')) history.replaceState(null, '', location.pathname + location.search);
 }
@@ -587,13 +679,14 @@ function bindInput() {
         if (tourOn) setTour(false);
         if (focused >= 0) unfocus();
         const k = (view.fov / 62) * 0.0042;
-        view.yaw -= dx * k; view.pitch = Math.max(-0.5, Math.min(1.25, view.pitch + dy * k));
+        idleSpin = false;
+        view.yaw -= dx * k * (overview ? 1.4 : 1); view.pitch = Math.max(-0.5, Math.min(1.25, view.pitch + dy * k));
       }
       if (pointer.moved > 6) hideCurator();
     } else if (e.pointerType === 'mouse') {
       const i = pick(e.clientX, e.clientY);
-      st.style.cursor = i >= 0 ? 'pointer' : 'grab';
-      if (i >= 0 || i === CHANDELIER || i === SOFA) showCurator(curatorNote(i), i, { x: e.clientX, y: e.clientY });
+      st.style.cursor = i >= 0 || i === POSTER ? 'pointer' : 'grab';
+      if (i >= 0 || i === CHANDELIER || i === SOFA || i === POSTER) showCurator(curatorNote(i), i, { x: e.clientX, y: e.clientY });
       else if (curKey !== null && curKey !== 'greet') hideCurator(250);
     }
   });
@@ -603,7 +696,7 @@ function bindInput() {
     if (pointer.moved <= 6) {
       const i = pick(e.clientX, e.clientY);
       if (tourOn) setTour(false);
-      if (i >= 0 && i === focused && !tween) openViewer(i); else if (i >= 0) focusArt(i); else if (focused >= 0) unfocus();
+      if (i === POSTER) openPoster(); else if (i >= 0 && i === focused && !tween) openViewer(i); else if (i >= 0) focusArt(i); else if (focused >= 0) unfocus();
     }
   };
   st.addEventListener('pointerup', up);
@@ -629,6 +722,7 @@ function bindInput() {
   $('next').onclick = () => { if (tourOn) setTour(false); focusArt(focused + 1); };
   $('tour').onclick = () => setTour(!tourOn);
   $('catBtn').onclick = openCatalogue;
+  $('ovBtn').onclick = () => { if (tourOn) setTour(false); setOverview(!overview); };
   $('catClose').onclick = closeCatalogue;
   addEventListener('hashchange', fromHash);
 }
@@ -658,6 +752,7 @@ const clock = new THREE.Clock();
 function frame(now) {
   const t = clock.getElapsedTime();
   dome.material.uniforms.uTime.value = t;
+  if (!reduce) artTime.value = t;
   if (!reduce) {
     sculpture.rotation.y = t * 0.05;
     sculpture.userData.sparks.forEach((s) => { const v = Math.max(0, Math.sin(t * 2.2 + s.userData.ph)) ** 8; s.scale.setScalar(0.04 + v * 0.45); s.material.opacity = v; });
@@ -668,14 +763,22 @@ function frame(now) {
     cam.look.lerpVectors(tween.from.look, tween.to.look, e);
     if (p >= 1) tween = null;
   } else if (focused < 0) {
+    if (overview) {
+      if (idleSpin && !reduce && !tourOn) view.yaw += 0.0012;
+      cam.pos.copy(overPos(view.yaw)); cam.look.copy(OV_LOOK);
+    } else {
     cam.pos.copy(freePos(view.yaw));
     cam.look.copy(cam.pos).add(dirFrom(view.yaw, view.pitch));
+    }
   }
   if (tourOn && !tween && now - tourTimer > 8000) { tourTimer = now; focusArt(focused + 1); }
   if (tourOn && tween) tourTimer = now;
   const fov = focused >= 0 ? 55 : view.fov;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }
   camera.position.copy(cam.pos); camera.lookAt(cam.look);
+  // 벽 바깥에서 볼 때 가까운 쪽 액자의 뒷면은 감춤
+  corniceRef.visible = Math.hypot(cam.pos.x, cam.pos.z) < WALL_R;
+  for (const m of artMeshes) { const p = m.group.position; m.group.visible = (cam.pos.x - p.x) * -p.x + (cam.pos.z - p.z) * -p.z > 0; }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -701,13 +804,14 @@ function frame(now) {
   $('status').textContent = `작품 ${N}점이 모두 걸렸습니다`;
   const enter = $('enter'); enter.disabled = false; enter.focus();
   enter.onclick = () => {
+    posterVideo.play().catch(() => {});
     $('intro').classList.add('gone'); $('top').hidden = false;
     setTimeout(() => $('intro').remove(), 1300);
     if (/^#work-\d+$|^#catalogue$/.test(location.hash)) fromHash();
     else {
       $('hint').classList.remove('off');
       // 들어서면 첫 작품 쪽으로 천천히 고개를 돌림
-      moveTo(freePos(0), freePos(0).add(dirFrom(0, 0.26)), 2600); view.yaw = 0;
+      view.yaw = 0.55; setOverview(true, 2600);
       setTimeout(() => $('hint').classList.add('off'), 7000);
       setTimeout(() => { if (curKey === null) { showCurator(GREETING, 'greet', null); hideCurator(6500); } }, 1800);
     }
