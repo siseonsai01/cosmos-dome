@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { ARTWORKS, renderArtwork } from './artworks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,7 +8,7 @@ const N = ARTWORKS.length;
 const WALL_R = 9;          // 작품이 걸리는 둥근 벽 반지름
 const DOME_R = 18;         // 돔 반지름
 const EYE = 1.6;           // 눈높이
-const ART_Y = 1.85;        // 작품 중심 높이
+const ART_Y = 2.3;        // 작품 중심 높이
 
 // ---------- 작품 그림 준비 (목록과 3D가 같이 씀) ----------
 const canvases = [];
@@ -156,7 +157,9 @@ function buildScene() {
 
   scene.add(new THREE.HemisphereLight(0xfff4e4, 0xd9c1a0, 1.9));
   const sun = new THREE.DirectionalLight(0xffd9ad, 1.1); sun.position.set(6, 9, -5); scene.add(sun);
-  const key = new THREE.PointLight(0xffe2bf, 25, 20, 1.6); key.position.set(0, 3.4, 0); scene.add(key);
+  // 수정이 반짝이도록 주변 반사광
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.3;
 
   // 크림색 둥근 벽과 위쪽 금빛 띠
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(WALL_R + 0.22, WALL_R + 0.22, 4.4, 160, 1, true),
@@ -174,11 +177,12 @@ function buildScene() {
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9995a, roughness: 0.35, metalness: 0.65 });
   ARTWORKS.forEach((a, i) => {
     const src = canvases[i];
-    const H = 2.3, W = Math.min(3.2, H * (src.width / src.height));
+    const H = 3.3, W = Math.min(4.6, H * (src.width / src.height));
     const h = W / (src.width / src.height);
     const g = new THREE.Group();
     const th = (i / N) * Math.PI * 2;
-    g.position.set(Math.sin(th) * WALL_R, ART_Y, -Math.cos(th) * WALL_R);
+    const AR = WALL_R - 0.3; // 넓은 그림 가장자리가 둥근 벽에 묻히지 않게 조금 앞으로
+    g.position.set(Math.sin(th) * AR, ART_Y, -Math.cos(th) * AR);
     g.lookAt(0, ART_Y, 0);
 
     const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, h + 0.16, 0.08), frameMat);
@@ -189,8 +193,8 @@ function buildScene() {
     const art = new THREE.Mesh(new THREE.PlaneGeometry(W, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     art.userData.index = i; g.add(art);
 
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
-    plaque.position.set(0, -h / 2 - 0.38, 0.01); g.add(plaque);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), new THREE.MeshBasicMaterial({ map: plaqueTexture(i), toneMapped: false }));
+    plaque.position.set(W / 2 - 0.28, -h / 2 - 0.17, 0.01); g.add(plaque);
 
     // 벽에 비친 조명(위)과 액자 그림자(아래)
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.2, h * 2.0), new THREE.MeshBasicMaterial({
@@ -212,29 +216,98 @@ function buildScene() {
     frame.userData.index = i;
   });
 
-  // 가운데 조형물: 받침, 빛나는 구, 도는 고리 셋
+  buildChandelier();
+}
+
+// 가운데 크리스탈 샹들리에: 놋쇠 고리 세 단, 촛불 전구, 줄줄이 매달린 수정, 아래로 모이는 수정 폭포
+function buildChandelier() {
   sculpture = new THREE.Group();
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.7, 48),
-    new THREE.MeshStandardMaterial({ color: 0xf8f2e9, roughness: 0.45, metalness: 0 }));
-  plinth.position.y = 0.35; sculpture.add(plinth);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 24), new THREE.MeshBasicMaterial({ color: 0xffb54d }));
-  core.position.y = 1.75; sculpture.add(core);
-  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, 'rgba(255,200,120,0.9)'], [0.4, 'rgba(255,170,80,0.3)'], [1, 'rgba(255,170,80,0)']]), depthWrite: false }));
-  corona.scale.set(2.6, 2.6, 1); corona.position.y = 1.75; sculpture.add(corona);
-  const ringMat = new THREE.MeshStandardMaterial({ color: 0xb8863f, roughness: 0.3, metalness: 0.85 });
-  sculpture.userData.rings = [0.75, 0.98, 1.2].map((r, k) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012 + k * 0.004, 8, 120), ringMat);
-    ring.position.y = 1.75; ring.rotation.set(Math.PI / 2 + k * 0.5, k * 0.7, 0);
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.05 + k * 0.012, 16, 8), new THREE.MeshBasicMaterial({ color: [0x6fa8d6, 0xc8572f, 0x7d9a5a][k] }));
-    moon.position.x = r; ring.add(moon);
-    sculpture.add(ring); return ring;
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a05a, roughness: 0.25, metalness: 0.9 });
+  const crystal = new THREE.MeshPhysicalMaterial({
+    color: 0xf6f9ff, roughness: 0.02, metalness: 0, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.35,
+    envMapIntensity: 3, emissive: 0x3a2c18, transparent: true, opacity: 0.92 });
+  const TOP = 4.9;
+  // 돔 꼭대기에서 내려오는 줄과 왕관
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, DOME_R - TOP, 8), brass);
+  rod.position.y = TOP + (DOME_R - TOP) / 2; sculpture.add(rod);
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 12), brass); crown.position.y = TOP; sculpture.add(crown);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 2.2, 16), brass); stem.position.y = TOP - 1.1; sculpture.add(stem);
+
+  const tiers = [{ y: 4.45, r: 0.75, arms: 8, drops: 24, len: 3 }, { y: 3.85, r: 1.25, arms: 12, drops: 36, len: 4 }, { y: 3.25, r: 1.7, arms: 16, drops: 48, len: 5 }];
+  const spots = [];                                   // 수정 위치
+  const bulbs = [];                                   // 전구 위치
+  tiers.forEach((t) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(t.r, 0.022, 8, 96), brass);
+    ring.rotation.x = Math.PI / 2; ring.position.y = t.y; sculpture.add(ring);
+    for (let k = 0; k < t.arms; k++) {
+      const a = (k / t.arms) * Math.PI * 2, x = Math.cos(a) * t.r, z = Math.sin(a) * t.r;
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, t.r, 6), brass);
+      spoke.rotation.z = Math.PI / 2; spoke.rotation.y = -a; spoke.position.set(x / 2, t.y, z / 2); sculpture.add(spoke);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.07, 12), brass); cup.position.set(x, t.y + 0.05, z); sculpture.add(cup);
+      bulbs.push(new THREE.Vector3(x, t.y + 0.14, z));
+    }
+    for (let k = 0; k < t.drops; k++) {
+      const a = ((k + 0.5) / t.drops) * Math.PI * 2;
+      for (let j = 0; j < t.len; j++) spots.push([Math.cos(a) * t.r, t.y - 0.1 - j * 0.13, Math.sin(a) * t.r, j === t.len - 1 ? 1.6 : 1]);
+    }
   });
+  // 아래쪽 수정 폭포 (점점 좁아지는 원뿔)
+  for (let L = 0; L < 9; L++) {
+    const r = 1.45 * (1 - L / 9), y = 2.95 - L * 0.06, n = Math.max(6, Math.round(40 * (1 - L / 9)));
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + L * 0.3; spots.push([Math.cos(a) * r, y - (L % 2) * 0.03, Math.sin(a) * r, 1]); }
+  }
+  // 고리 사이를 잇는 수정 꽃줄
+  for (let k = 0; k < 16; k++) {
+    const a0 = (k / 16) * Math.PI * 2, a1 = ((k + 1) / 16) * Math.PI * 2;
+    for (let j = 1; j < 8; j++) {
+      const u = j / 8, a = a0 + (a1 - a0) * u, sag = Math.sin(u * Math.PI) * 0.28;
+      spots.push([Math.cos(a) * 1.7, 3.25 - sag, Math.sin(a) * 1.7, 0.8]);
+    }
+  }
+  const drop = new THREE.OctahedronGeometry(0.055, 0); drop.scale(1, 1.9, 1);
+  const inst = new THREE.InstancedMesh(drop, crystal, spots.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  spots.forEach(([x, y, z, s], k) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * 0.7); sc.setScalar(s);
+    inst.setMatrixAt(k, m4.compose(p.set(x, y, z), q, sc));
+  });
+  sculpture.add(inst);
+  const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), crystal); finial.scale.set(1, 2.2, 1); finial.position.y = 2.35; sculpture.add(finial);
+
+  // 전구 불빛과 반짝임
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
+  const glowTex = radialTexture([[0, 'rgba(255,236,200,1)'], [0.25, 'rgba(255,214,150,0.45)'], [1, 'rgba(255,200,120,0)']]);
+  bulbs.forEach((b) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), bulbMat); s.position.copy(b); sculpture.add(s);
+    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 }));
+    g.scale.setScalar(0.5); g.position.copy(b); sculpture.add(g);
+  });
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35 }));
+  aura.scale.setScalar(6); aura.position.y = 3.6; sculpture.add(aura);
+  const starTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 10); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(31, 2, 2, 60); x.fillRect(2, 31, 60, 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  sculpture.userData.sparks = Array.from({ length: 36 }, (_, k) => {
+    const sp = spots[(k * 37) % spots.length];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, blending: THREE.AdditiveBlending, depthWrite: false }));
+    s.position.set(sp[0], sp[1], sp[2]); s.userData.ph = k * 1.7; sculpture.add(s); return s;
+  });
+  const light = new THREE.PointLight(0xffd9a6, 40, 22, 1.5); light.position.y = 3.5; sculpture.add(light);
+  // 바닥에 비친 불빛
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, opacity: 0.35 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = 0.02; scene.add(pool);
   scene.add(sculpture);
 }
 
 // ---------- 시점 움직임 ----------
-const view = { yaw: -0.6, pitch: 0.06, fov: 62 };
-const cam = { pos: new THREE.Vector3(0, EYE, 0), look: new THREE.Vector3(0, EYE, -1) };
+const view = { yaw: -0.6, pitch: 0.14, fov: 62 };
+const BACK = 3.4;          // 가운데에서 물러선 거리
+const freePos = (yaw) => new THREE.Vector3(-Math.sin(yaw) * BACK, EYE, Math.cos(yaw) * BACK);
+const cam = { pos: freePos(-0.6), look: new THREE.Vector3(0, EYE, -1) };
 let tween = null;        // { from:{pos,look}, to:{pos,look}, t0, dur }
 let focused = -1;
 let tourOn = false, tourTimer = 0;
@@ -252,11 +325,12 @@ function focusArt(i) {
   focused = i;
   const m = artMeshes[i];
   const target = m.group.position.clone();
-  // 설명 판이 그림을 가리지 않게: 넓은 화면은 판이 오른쪽, 좁은 화면은 아래쪽
-  if (innerWidth > 600) target.add(new THREE.Vector3(Math.cos(m.th), 0, Math.sin(m.th)).multiplyScalar(Math.min(1.1, m.w * 0.3)));
-  else target.y -= 0.75;
-  const dist = Math.max(2.6, Math.max(m.w, m.h * 1.3) * 1.15);
-  const pos = new THREE.Vector3(Math.sin(m.th) * (WALL_R - dist), ART_Y - 0.1, -Math.cos(m.th) * (WALL_R - dist));
+  // 왼쪽 아래 작은 설명 판에 그림이 덜 가리도록 살짝 아래를 봄
+  target.y -= innerWidth > 600 ? 0.2 : 0.45;
+  // 그림이 화면의 대부분을 채우는 거리
+  const vh = 2 * Math.tan((55 / 2) * Math.PI / 180);
+  const dist = Math.max(2.4, m.h / (0.82 * vh), m.w / (0.86 * vh * camera.aspect));
+  const pos = new THREE.Vector3(Math.sin(m.th) * (WALL_R - 0.3 - dist), ART_Y - 0.1, -Math.cos(m.th) * (WALL_R - 0.3 - dist));
   moveTo(pos, target);
   view.yaw = m.th; view.pitch = 0.04;
   const a = ARTWORKS[i];
@@ -272,7 +346,8 @@ function focusArt(i) {
 function unfocus() {
   if (focused < 0) return;
   focused = -1;
-  const pos = new THREE.Vector3(0, EYE, 0);
+  view.pitch = 0.14;
+  const pos = freePos(view.yaw);
   moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
   $('panel').classList.remove('on'); $('panel').setAttribute('aria-hidden', 'true');
   if (location.hash.startsWith('#work-')) history.replaceState(null, '', location.pathname + location.search);
@@ -374,7 +449,8 @@ function frame(now) {
   const t = clock.getElapsedTime();
   dome.material.uniforms.uTime.value = t;
   if (!reduce) {
-    sculpture.userData.rings.forEach((r, k) => { r.rotation.z = t * (0.25 + k * 0.12) * (k % 2 ? -1 : 1); });
+    sculpture.rotation.y = t * 0.05;
+    sculpture.userData.sparks.forEach((s) => { const v = Math.max(0, Math.sin(t * 1.3 + s.userData.ph)) ** 6; s.scale.setScalar(0.05 + v * 0.3); s.material.opacity = v; });
   }
   if (tween) {
     const p = Math.min(1, (now - tween.t0) / tween.dur), e = ease(p);
@@ -382,6 +458,7 @@ function frame(now) {
     cam.look.lerpVectors(tween.from.look, tween.to.look, e);
     if (p >= 1) tween = null;
   } else if (focused < 0) {
+    cam.pos.copy(freePos(view.yaw));
     cam.look.copy(cam.pos).add(dirFrom(view.yaw, view.pitch));
   }
   if (tourOn && !tween && now - tourTimer > 8000) { tourTimer = now; focusArt(focused + 1); }
@@ -420,7 +497,7 @@ function frame(now) {
     else {
       $('hint').classList.remove('off');
       // 들어서면 첫 작품 쪽으로 천천히 고개를 돌림
-      moveTo(cam.pos.clone(), cam.pos.clone().add(dirFrom(0, 0.06)), 2600); view.yaw = 0;
+      moveTo(freePos(0), freePos(0).add(dirFrom(0, 0.14)), 2600); view.yaw = 0;
       setTimeout(() => $('hint').classList.add('off'), 7000);
     }
   };
