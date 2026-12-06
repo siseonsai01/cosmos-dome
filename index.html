@@ -75,7 +75,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* 안내 */
 #hint{position:fixed;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);font-size:12px;color:var(--dim);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap;transition:opacity .6s}
 #hint.off{opacity:0}
-#label{position:fixed;z-index:4;pointer-events:none;font:700 14px "Gowun Batang",serif;background:var(--glass);border:1px solid var(--line);padding:6px 12px;border-radius:10px;opacity:0;transition:opacity .2s;white-space:nowrap}
+/* 큐레이터: 커서를 따라다니며 작품을 설명 */
+#curator{position:fixed;z-index:7;left:0;top:0;pointer-events:none;display:flex;gap:10px;align-items:flex-start;width:max-content;max-width:min(300px,calc(100vw - 24px));background:rgba(255,250,242,.94);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:10px 14px 11px 10px;box-shadow:0 10px 30px -12px rgba(60,30,10,.35);opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}
+#curator.on{opacity:1;transform:none}
+#curator.dock{left:50%!important;top:auto!important;bottom:72px;transform:translateX(-50%)}
+#curator.dock.greet{bottom:16px}
+#curator .av{flex:none;width:34px;height:34px;border-radius:50%;background:#fbe3cc;border:1px solid rgba(200,87,47,.35);display:grid;place-items:center}
+#curator .who{display:block;font-size:10.5px;font-weight:700;color:var(--acc);letter-spacing:.04em}
+#curator .ttl{display:block;font:700 14px/1.3 "Gowun Batang",serif;margin:1px 0 3px}
+#curator .say{display:block;font-size:12.5px;line-height:1.55;color:var(--ink)}
 
 /* 작품 목록 */
 #catalogue{position:fixed;inset:0;z-index:10;background:rgba(246,239,228,.97);backdrop-filter:blur(10px);overflow-y:auto;padding:84px max(5vw,16px) 48px;display:none}
@@ -102,7 +110,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   #hint{bottom:10px;font-size:12px}
 }
 @media(max-height:760px){.arc{display:none}#intro p{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){#intro,#panel{transition:none}}
+@media(prefers-reduced-motion:reduce){#intro,#panel,#curator{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -135,8 +143,11 @@ button{font:inherit;color:inherit;cursor:pointer}
   <p id="vCap">누르면 원본 크기 · 다시 누르면 화면에 맞춤</p>
 </div>
 
-<div id="hint" class="off">끌어서 둘러보기 · 작품을 누르면 가까이 갑니다</div>
-<div id="label"></div>
+<div id="hint" class="off">끌어서 둘러보기 · 작품에 커서를 올리면 큐레이터가 설명합니다</div>
+<div id="curator" role="status" aria-live="polite">
+  <span class="av" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="#c8572f"/><path d="M3.5 22c.8-5 4.2-7.6 8.5-7.6s7.7 2.6 8.5 7.6z" fill="#2b1d14"/><path d="M12 14.4l-1.6 2.4 1.6 3.4 1.6-3.4z" fill="#f6efe4"/></svg></span>
+  <span><span class="who">큐레이터</span><span class="ttl" id="cTitle"></span><span class="say" id="cSay"></span></span>
+</div>
 
 <section id="catalogue" aria-labelledby="catH">
   <button class="btn" id="catClose">전시실로 돌아가기</button>

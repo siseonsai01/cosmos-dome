@@ -53,6 +53,36 @@ scene.fog = new THREE.Fog(0xf3e4d0, 16, 40);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
 const artMeshes = [];
 const pickables = [];
+const CHANDELIER = -2;
+
+// ---------- 큐레이터 ----------
+// 작품마다 artworks.js 의 curator 글을, 없으면 설명(desc)의 첫 문장을 들려줍니다.
+const CURATOR_SPACE = { title: '크리스탈 샹들리에', say: '돔 한가운데의 샹들리에는 노을빛을 작품 쪽으로 흩어 주는 조명입니다. 천천히 돌면서 반짝이니, 작품 사이를 걸을 때 빛이 바뀌는 것도 느껴 보세요.' };
+const GREETING = { title: '어서 오세요', say: '저는 이 전시의 큐레이터입니다. 작품 위에 커서를 올리시면 제가 곁에서 이야기를 들려 드릴게요.' };
+let curKey = null, curTimer = 0;
+function curatorNote(i) {
+  if (i === CHANDELIER) return CURATOR_SPACE;
+  const a = ARTWORKS[i];
+  return { title: a.title, say: a.curator || (a.desc.match(/^.+?[.!?。](\s|$)/) || [a.desc])[0] };
+}
+function showCurator(note, key, at) {
+  const c = $('curator');
+  if (curKey !== key) { $('cTitle').textContent = note.title; $('cSay').textContent = note.say; curKey = key; }
+  clearTimeout(curTimer);
+  c.classList.toggle('dock', !at); c.classList.toggle('greet', key === 'greet');
+  if (at) {
+    const w = c.offsetWidth, h = c.offsetHeight;
+    let x = at.x + 18, y = at.y + 16;
+    if (x + w > innerWidth - 12) x = at.x - w - 14;
+    if (y + h > innerHeight - 12) y = at.y - h - 14;
+    c.style.left = `${Math.max(12, x)}px`; c.style.top = `${Math.max(12, y)}px`;
+  }
+  c.classList.add('on');
+}
+function hideCurator(delay = 0) {
+  clearTimeout(curTimer);
+  curTimer = setTimeout(() => { $('curator').classList.remove('on'); curKey = null; }, delay);
+}
 
 function domeMaterial() {
   return new THREE.ShaderMaterial({
@@ -303,6 +333,9 @@ function buildChandelier() {
   const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, opacity: 0.35 }));
   pool.rotation.x = -Math.PI / 2; pool.position.y = 0.02; scene.add(pool);
   scene.add(sculpture);
+  // 샹들리에 위에 커서를 올렸을 때 큐레이터가 알아보도록 보이지 않는 영역
+  const zone = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.6, 4, 16), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  zone.position.y = 5.9; zone.userData.index = CHANDELIER; scene.add(zone); pickables.push(zone);
 }
 
 // ---------- 시점 움직임 ----------
@@ -343,6 +376,8 @@ function focusArt(i) {
   $('pDesc').hidden = true; $('more').setAttribute('aria-expanded', 'false');
   $('panel').classList.add('on'); $('panel').setAttribute('aria-hidden', 'false');
   $('hint').classList.add('off');
+  // 커서가 없는 기기(터치)나 키보드·자동 관람일 때는 띠 위에 잠시 띄웁니다
+  if (!matchMedia('(hover: hover)').matches || tourOn || pointer.lastKey) { showCurator(curatorNote(i), i, null); hideCurator(tourOn ? 7000 : 8000); }
   if (location.hash !== `#work-${i + 1}`) history.replaceState(null, '', `#work-${i + 1}`);
 }
 
@@ -360,6 +395,7 @@ function closeViewer() { $('viewer').hidden = true; (focused >= 0 ? $('zoom') : 
 function unfocus() {
   if (focused < 0) return;
   focused = -1;
+  if (curKey !== null && curKey !== 'greet') hideCurator();
   view.pitch = 0.2;
   const pos = freePos(view.yaw);
   moveTo(pos, pos.clone().add(dirFrom(view.yaw, view.pitch)), 1300);
@@ -400,13 +436,12 @@ function bindInput() {
         const k = (view.fov / 62) * 0.0042;
         view.yaw -= dx * k; view.pitch = Math.max(-0.5, Math.min(1.25, view.pitch + dy * k));
       }
-      $('label').style.opacity = 0;
+      if (pointer.moved > 6) hideCurator();
     } else if (e.pointerType === 'mouse') {
       const i = pick(e.clientX, e.clientY);
       st.style.cursor = i >= 0 ? 'pointer' : 'grab';
-      const lb = $('label');
-      if (i >= 0 && i !== focused) { lb.textContent = ARTWORKS[i].title; lb.style.left = `${e.clientX + 16}px`; lb.style.top = `${e.clientY + 12}px`; lb.style.opacity = 1; }
-      else lb.style.opacity = 0;
+      if (i >= 0 || i === CHANDELIER) showCurator(curatorNote(i), i, { x: e.clientX, y: e.clientY });
+      else if (curKey !== null && curKey !== 'greet') hideCurator(250);
     }
   });
   const up = (e) => {
@@ -420,9 +455,12 @@ function bindInput() {
   };
   st.addEventListener('pointerup', up);
   st.addEventListener('pointercancel', () => { pointer.down = false; });
+  st.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && curKey !== 'greet') hideCurator(250); });
   st.addEventListener('wheel', (e) => { e.preventDefault(); view.fov = Math.max(35, Math.min(80, view.fov + e.deltaY * 0.03)); }, { passive: false });
 
+  addEventListener('pointerdown', () => { pointer.lastKey = false; }, true);
   addEventListener('keydown', (e) => {
+    pointer.lastKey = true;
     if (!$('viewer').hidden) { if (e.key === 'Escape') closeViewer(); return; }
     if ($('catalogue').classList.contains('on')) { if (e.key === 'Escape') closeCatalogue(); return; }
     if (e.key === 'Escape') { if (tourOn) setTour(false); unfocus(); }
@@ -518,6 +556,7 @@ function frame(now) {
       // 들어서면 첫 작품 쪽으로 천천히 고개를 돌림
       moveTo(freePos(0), freePos(0).add(dirFrom(0, 0.2)), 2600); view.yaw = 0;
       setTimeout(() => $('hint').classList.add('off'), 7000);
+      setTimeout(() => { if (curKey === null) { showCurator(GREETING, 'greet', null); hideCurator(6500); } }, 1800);
     }
   };
 })();
